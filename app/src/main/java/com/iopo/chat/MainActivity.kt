@@ -247,7 +247,7 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun openChat(chat:IopoChat){
-        active=chat;replyTarget=null;busy=true;messages=emptyList()
+        active=chat;replyTarget=null;groupMemberItems=emptyList();busy=true;messages=emptyList()
         startRealtime(chat.id)
         val s=session?:return
         worker.execute{
@@ -302,7 +302,7 @@ class MainActivity:ComponentActivity(){
     private fun addGroupMember(username:String){
         val s=session?:return;val chat=active?:return
         if(chat.type!="group")return
-        worker.execute{try{api.addGroupMember(s,chat.id,username);runOnUiThread{status="عضو به گروه اضافه شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"افزودن عضو ناموفق بود"}}}
+        worker.execute{try{api.addGroupMember(s,chat.id,username);val rows=api.groupMembers(s,chat.id);runOnUiThread{groupMemberItems=rows;status="عضو به گروه اضافه شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"افزودن عضو ناموفق بود"}}}
     }
 
     private fun blockCurrentPeer(){
