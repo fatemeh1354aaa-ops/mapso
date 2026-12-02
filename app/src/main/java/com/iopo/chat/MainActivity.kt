@@ -232,14 +232,14 @@ class MainActivity:ComponentActivity(){
                     runOnUiThread{session=null;profileOk=false;busy=false;status="این دستگاه از حساب خارج شده است؛ دوباره وارد شو."}
                     return@execute
                 }
-                activeDeviceIsPrimary=device.optBoolean("is_primary",false)
+                val deviceIsPrimary=device.optBoolean("is_primary",false)
                 api.setPresence(s,true)
                 val ok=api.hasProfile(s)
                 val list=if(ok)api.chats(s)else emptyList()
                 val prefs=if(ok)api.getSettings(s)else IopoSettings()
                 val notices=if(ok)api.notifications(s)else emptyList()
                 val phone=if(ok)api.privatePhone(s)else ""
-                runOnUiThread{profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
+                runOnUiThread{activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){
                 val message=e.message?:"خطا در دریافت اطلاعات"
                 if(message.contains("قبلاً از حساب خارج شده است")){
@@ -1636,10 +1636,12 @@ private fun SettingsView(
                     devices.forEach{device->
                         val currentCreated=devices.firstOrNull{it.deviceId==currentDeviceId}?.createdAt?.let{try{java.time.Instant.parse(it)}catch(_:Exception){null}}
                         val canManage=currentDeviceIsPrimary || (currentCreated?.isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(10)))==true)
+                        val createdLabel=try{java.text.SimpleDateFormat("yyyy/MM/dd",java.util.Locale.getDefault()).format(java.util.Date(java.time.Instant.parse(device.createdAt).toEpochMilli()))}catch(_:Exception){"نامشخص"}
                         Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)){
                             Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                                 Text(device.deviceName.ifBlank{"دستگاه اندرویدی"},fontWeight=FontWeight.Bold)
                                 Text(if(device.isPrimary)"دستگاه اصلی · محافظت‌شده" else if(device.deviceId==currentDeviceId)"این دستگاه" else "دستگاه دیگر",fontSize=12.sp,color=Purple)
+                                Text("تاریخ ورود: $createdLabel",fontSize=11.sp,color=Color.Gray)
                                 Text("آخرین فعالیت: "+device.lastSeenAt.take(19).replace("T"," "),fontSize=11.sp,color=Color.Gray)
                                 if(device.deviceId!=currentDeviceId && !device.isPrimary){
                                     if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId)},enabled=!busy){Text("خارج کردن این دستگاه")}
