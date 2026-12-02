@@ -150,7 +150,7 @@ class MainActivity:ComponentActivity(){
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
+                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,
@@ -1434,7 +1434,8 @@ private fun ChatView(
 
 @Composable
 private fun SettingsView(
-    settings:IopoSettings,status:String,busy:Boolean,phone:String,email:String,
+    settings:IopoSettings,status:String,busy:Boolean,phone:String,email:String,devices:List<IopoDeviceSession>,currentDeviceId:String,currentDeviceIsPrimary:Boolean,
+    onLoadDevices:()->Unit,onRevokeDevice:(String)->Unit,
     onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onUpdateEmail:(String)->Unit,onRevokeOtherSessions:()->Unit,onClearCache:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
 ){
     var page by remember{mutableStateOf("")}
