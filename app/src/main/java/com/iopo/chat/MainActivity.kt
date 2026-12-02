@@ -224,7 +224,11 @@ class MainActivity:ComponentActivity(){
         worker.execute{
             try{
                 val device=api.registerDevice(s,localDeviceId,(Build.MANUFACTURER+" "+Build.MODEL).trim().take(100))
-                if(!device.optBoolean("allowed",false)) error("این دستگاه قبلاً از حساب خارج شده است؛ دوباره وارد شو.")
+                if(!device.optBoolean("allowed",false)){
+                    store.clear()
+                    runOnUiThread{session=null;profileOk=false;busy=false;status="این دستگاه از حساب خارج شده است؛ دوباره وارد شو."}
+                    return@execute
+                }
                 activeDeviceIsPrimary=device.optBoolean("is_primary",false)
                 api.setPresence(s,true)
                 val ok=api.hasProfile(s)
@@ -261,7 +265,7 @@ class MainActivity:ComponentActivity(){
                 val notices=api.notifications(s)
                 runOnUiThread{
                     profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false
-                    status="پروفایل ذخیره شد.";startRealtime(null)
+                    status="پروفایل ذخیره شد.";startRealtime(null);startPresenceHeartbeat()
                 }
             }
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره پروفایل ناموفق بود"}}
@@ -279,6 +283,7 @@ class MainActivity:ComponentActivity(){
                     try{
                         if(current!=null && active?.type=="direct")api.markChatRead(s,current)
                         val latestMessages=if(current!=null)api.messages(s,current) else null
+                        if(current!=null && latestMessages!=null)autoDownloadAttachments(latestMessages,s)
                         val latestNotifications=api.notifications(s)
                         runOnUiThread{
                             if(current!=null && active?.id==current && latestMessages!=null)messages=latestMessages
@@ -656,6 +661,7 @@ class MainActivity:ComponentActivity(){
             try{
                 val url=api.signedAttachmentUrl(s,path)
                 val name=item.body.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"iopo-file"}
+                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"IOPO").mkdirs()
                 val request=DownloadManager.Request(Uri.parse(url))
                     .setTitle(name).setDescription("دانلود خودکار از IOPO")
                     .setMimeType(item.mimeType?: "application/octet-stream")
@@ -926,7 +932,6 @@ class MainActivity:ComponentActivity(){
 
     private fun logout(){
         lifecycleHandler.removeCallbacks(heartbeatRunnable)
-        session?.let{old->worker.execute{try{api.setPresence(old,false)}catch(_:Exception){}}}
         menuScreen=false
         stopRealtime()
         endCall(false)
@@ -936,7 +941,6 @@ class MainActivity:ComponentActivity(){
 
     override fun onStop(){
         lifecycleHandler.removeCallbacks(heartbeatRunnable)
-        session?.let{old->worker.execute{try{api.setPresence(old,false)}catch(_:Exception){}}}
         if(appSettings.batterySaver) stopRealtime()
         super.onStop()
     }
@@ -1569,8 +1573,8 @@ private fun SettingsView(
                     Text("وضعیت این گزینه در حساب ذخیره می‌شود؛ فیلترهای پوشه‌ای هنوز به فهرست گفتگوها وصل نشده‌اند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    SettingSwitch("دانلود خودکار فایل‌ها فقط با وای‌فای",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
-                    Text("فایل‌های گفتگو هنگام بازکردن گفتگو با وای‌فای یا اینترنت همراه دانلود می‌شوند؛ دانلود هنگام رومینگ غیرفعال است. مراقب مصرف بسته اینترنتت باش.",fontSize=12.sp,color=Color.Gray)
+                    SettingSwitch("دانلود خودکار با اینترنت همراه و وای‌فای",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
+                    Text("دانلود خودکار هنگام بازکردن گفتگو و رسیدن فایل جدید، با وای‌فای یا اینترنت همراه فعال است. مصرف اینترنت همراه ممکن است از بسته‌ات کم کند؛ رومینگ غیرفعال می‌ماند.",fontSize=12.sp,color=Color.Gray)
                     val cacheBytes=(context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()} + (context.externalCacheDir?.walkTopDown()?.filter{it.isFile}?.sumOf{it.length()}?:0L))
                     Text("حافظه موقت برنامه: "+android.text.format.Formatter.formatShortFileSize(context,cacheBytes),fontWeight=FontWeight.SemiBold)
                     OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Text("پاک‌کردن حافظه موقت")}
