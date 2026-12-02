@@ -11,7 +11,7 @@ data class IopoSession(val accessToken:String,val refreshToken:String,val userId
 data class IopoChat(val id:String,val title:String,val type:String)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String)
 data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false)
-data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false)
+data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false,val batterySaver:Boolean=false,val chatFoldersEnabled:Boolean=true,val autoDownload:Boolean=false,val chatWallpaper:String="purple")
 data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
 
 class SupabaseApi {
@@ -76,6 +76,15 @@ class SupabaseApi {
         call("POST","/rest/v1/private_profiles?on_conflict=user_id",s.accessToken,
             JSONObject().put("user_id",s.userId).put("phone_e164",phone.trim()),
             "resolution=merge-duplicates,return=minimal")
+    }
+
+    fun updateEmail(s:IopoSession,email:String){
+        require(email.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){ "ایمیل معتبر وارد کن." }
+        call("PUT","/auth/v1/user",s.accessToken,JSONObject().put("email",email.trim()))
+    }
+
+    fun revokeOtherSessions(s:IopoSession){
+        call("POST","/auth/v1/logout?scope=others",s.accessToken)
     }
 
     fun privatePhone(s:IopoSession):String{
@@ -230,14 +239,18 @@ class SupabaseApi {
         val p=JSONArray(call("GET","/rest/v1/private_profiles?select=phone_public&user_id=$uid&limit=1",s.accessToken))
         return IopoSettings(fresh.optBoolean("dark_mode",false),fresh.optBoolean("allow_calls",true),
             fresh.optBoolean("notify_messages",true),fresh.optBoolean("notify_calls",true),
-            p.optJSONObject(0)?.optBoolean("phone_public",false)?:false)
+            p.optJSONObject(0)?.optBoolean("phone_public",false)?:false,
+            fresh.optBoolean("battery_saver",false),fresh.optBoolean("chat_folders_enabled",true),
+            fresh.optBoolean("auto_download",false),fresh.optString("chat_wallpaper","purple"))
     }
 
     fun saveSettings(s:IopoSession,settings:IopoSettings){
         call("POST","/rest/v1/user_settings?on_conflict=user_id",s.accessToken,
             JSONObject().put("user_id",s.userId).put("dark_mode",settings.darkMode)
                 .put("allow_calls",settings.allowCalls).put("notify_messages",settings.notifyMessages)
-                .put("notify_calls",settings.notifyCalls),
+                .put("notify_calls",settings.notifyCalls).put("battery_saver",settings.batterySaver)
+                .put("chat_folders_enabled",settings.chatFoldersEnabled).put("auto_download",settings.autoDownload)
+                .put("chat_wallpaper",settings.chatWallpaper),
             "resolution=merge-duplicates,return=minimal")
         call("POST","/rest/v1/rpc/set_phone_public_consent",s.accessToken,
             JSONObject().put("p_public",settings.phonePublic))
