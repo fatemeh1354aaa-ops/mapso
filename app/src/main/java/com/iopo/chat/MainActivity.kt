@@ -1,175 +1,283 @@
 package com.iopo.chat
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.concurrent.Executors
 
-private val Purple = Color(0xFF7138C8)
-private val PalePurple = Color(0xFFF3ECFC)
+private val Purple=Color(0xFF7138C8)
+private val Pale=Color(0xFFF3ECFC)
 
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
+class MainActivity:ComponentActivity(){
+    private val api=SupabaseApi()
+    private lateinit var store:SecureSessionStore
+    private val worker=Executors.newSingleThreadExecutor()
+    private var session by mutableStateOf<IopoSession?>(null)
+    private var profileOk by mutableStateOf(false)
+    private var busy by mutableStateOf(false)
+    private var status by mutableStateOf("")
+    private var chats by mutableStateOf<List<IopoChat>>(emptyList())
+    private var active by mutableStateOf<IopoChat?>(null)
+    private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
+
+    override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        setContent { IOPOChatApp() }
-    }
-}
-
-@Composable
-private fun IOPOChatApp() {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    MaterialTheme {
-        Scaffold(
-            containerColor = Color(0xFFF8F7FA),
-            bottomBar = {
-                NavigationBar(containerColor = Color.White) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Default.Chat, contentDescription = "گفتگوها") },
-                        label = { Text("گفتگوها") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        icon = { Icon(Icons.Default.Groups, contentDescription = "گروه‌ها") },
-                        label = { Text("گروه‌ها") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        icon = { Icon(Icons.Default.Person, contentDescription = "حساب") },
-                        label = { Text("حساب") }
-                    )
-                }
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(Purple)
-                        .padding(horizontal = 20.dp, vertical = 22.dp)
-                ) {
-                    Text("IOPO", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        when (selectedTab) {
-                            0 -> "پیام‌ها"
-                            1 -> "گروه‌های من"
-                            else -> "حساب کاربری"
-                        },
-                        color = Color.White,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text("ارتباط ساده، در یک جا", color = Color.White.copy(alpha = .85f))
-                }
-
-                when (selectedTab) {
-                    0 -> ConversationList()
-                    1 -> EmptyState("گروه‌هایت اینجا نمایش داده می‌شوند")
-                    else -> EmptyState("پروفایل و تنظیمات حساب")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConversationList() {
-    val chats = listOf(
-        "شروع کار با IOPO" to "به IOPO Chat خوش آمدی",
-        "گفتگوی نمونه" to "این یک پیش‌نمایش از محیط گفتگوهاست"
-    )
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Text("گفتگوهای اخیر", color = Color.DarkGray, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.size(4.dp))
-        }
-        items(chats) { chat ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier.size(48.dp).background(PalePurple, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Chat, contentDescription = null, tint = Purple)
-                    }
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(chat.first, fontWeight = FontWeight.Bold, color = Color(0xFF24202B))
-                        Text(chat.second, color = Color.Gray, fontSize = 13.sp)
+        store=SecureSessionStore(this)
+        session=store.load()
+        if(session!=null) refreshSession()
+        handleIntent(intent)
+        setContent{
+            MaterialTheme{
+                Surface(Modifier.fillMaxSize(),color=Color(0xFFF8F7FA)){
+                    when{
+                        busy && session==null -> CenterText("در حال اتصال به IOPO...")
+                        session==null -> LoginView(status,busy,::sendLink)
+                        !profileOk -> ProfileView(status,busy,::saveProfile)
+                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
+                            {active=null;status=""},::sendMessage)
+                        else -> ChatsView(chats,status,busy,::openChat,::newGroup,::logout)
                     }
                 }
             }
         }
-        item {
-            Surface(
-                color = PalePurple,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-            ) {
-                Text(
-                    "این نسخه، پوسته‌ی اولیه‌ی برنامه است؛ برای گفتگوهای واقعی باید اتصال امن به Supabase تکمیل شود.",
-                    modifier = Modifier.padding(14.dp),
-                    color = Color(0xFF4F3278),
-                    fontSize = 13.sp
-                )
+    }
+
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent);setIntent(intent);handleIntent(intent)
+    }
+
+    private fun handleIntent(intent:Intent?){
+        val uri=intent?.data?:return
+        if(uri.scheme!="iopo"||uri.host!="login-callback")return
+        busy=true
+        worker.execute{
+            try{
+                val s=api.callback(uri.toString());store.save(s)
+                runOnUiThread{session=s;status="ورود انجام شد.";loadAccount(s)}
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ورود ناموفق بود"}}
+        }
+    }
+
+    private fun refreshSession(){
+        val old=session?:return
+        busy=true
+        worker.execute{
+            try{
+                val fresh=api.refresh(old);store.save(fresh)
+                runOnUiThread{session=fresh;loadAccount(fresh)}
+            }catch(_:Exception){
+                store.clear();runOnUiThread{session=null;busy=false}
+            }
+        }
+    }
+
+    private fun loadAccount(s:IopoSession){
+        worker.execute{
+            try{
+                val ok=api.hasProfile(s)
+                val list=if(ok)api.chats(s)else emptyList()
+                runOnUiThread{profileOk=ok;chats=list;busy=false;if(!ok)status="پروفایلت را تکمیل کن."}
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خطا در دریافت اطلاعات"}}
+        }
+    }
+
+    private fun sendLink(email:String){
+        if(!email.contains("@")){status="ایمیل معتبر وارد کن.";return}
+        busy=true;status=""
+        worker.execute{
+            try{api.sendMagicLink(email);runOnUiThread{busy=false;status="لینک ورود به ایمیلت ارسال شد. ایمیل را باز کن."}}
+            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال لینک ناموفق بود"}}
+        }
+    }
+
+    private fun saveProfile(name:String,user:String,phone:String){
+        val s=session?:return
+        if(name.isBlank()||user.length !in 3..24||!user.matches(Regex("[A-Za-z0-9_]+"))||
+            !phone.matches(Regex("^\\+[1-9][0-9]{7,14}$"))){
+            status="نام، نام کاربری ۳ تا ۲۴ حرفی و شماره با کد کشور مثل +4915... را درست وارد کن.";return
+        }
+        busy=true;status=""
+        worker.execute{
+            try{api.saveProfile(s,name,user,phone);val list=api.chats(s)
+                runOnUiThread{profileOk=true;chats=list;busy=false;status="پروفایل ذخیره شد."}}
+            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره پروفایل ناموفق بود"}}
+        }
+    }
+
+    private fun openChat(chat:IopoChat){
+        active=chat;busy=true;messages=emptyList()
+        val s=session?:return
+        worker.execute{
+            try{val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;busy=false;status=""}}
+            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
+        }
+    }
+
+    private fun sendMessage(text:String){
+        val s=session?:return;val chat=active?:return
+        if(text.isBlank())return
+        busy=true
+        worker.execute{
+            try{api.send(s,chat.id,text.trim());val rows=api.messages(s,chat.id)
+                runOnUiThread{messages=rows;busy=false;status=""}}
+            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال پیام ناموفق بود"}}
+        }
+    }
+
+    private fun newGroup(title:String){
+        val s=session?:return
+        if(title.isBlank())return
+        busy=true
+        worker.execute{
+            try{val group=api.createGroup(s,title);val list=api.chats(s)
+                runOnUiThread{chats=list;busy=false;openChat(group)}}
+            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ساخت گروه ناموفق بود"}}
+        }
+    }
+
+    private fun logout(){
+        store.clear();session=null;profileOk=false;active=null;chats=emptyList();messages=emptyList()
+        status="از حساب خارج شدی."
+    }
+
+    override fun onDestroy(){worker.shutdown();super.onDestroy()}
+}
+
+@Composable
+private fun LoginView(status:String,busy:Boolean,onSend:(String)->Unit){
+    var email by remember{mutableStateOf("")}
+    Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+        Text("IOPO",color=Purple,fontWeight=FontWeight.Bold,fontSize=18.sp)
+        Text("به IOPO Chat خوش آمدی",fontSize=25.sp,fontWeight=FontWeight.Bold)
+        Text("برای ورود، لینک امن به ایمیلت می‌فرستیم.",color=Color.Gray)
+        Spacer(Modifier.height(22.dp))
+        OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true)
+        Spacer(Modifier.height(10.dp))
+        Button(onClick={onSend(email)},enabled=!busy,modifier=Modifier.fillMaxWidth()){
+            Text(if(busy)"در حال ارسال..." else "ارسال لینک ورود")
+        }
+        StatusLine(status)
+    }
+}
+
+@Composable
+private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)->Unit){
+    var name by remember{mutableStateOf("")}
+    var username by remember{mutableStateOf("")}
+    var phone by remember{mutableStateOf("+49")}
+    Column(Modifier.fillMaxSize().padding(22.dp),verticalArrangement=Arrangement.Center){
+        Text("ساخت پروفایل",fontSize=25.sp,color=Purple,fontWeight=FontWeight.Bold)
+        Text("شماره برای ساخت حساب لازم است و عمومی نمی‌شود مگر اینکه خودت اجازه بدهی.")
+        OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("نام نمایشی")})
+        OutlinedTextField(username,{username=it},Modifier.fillMaxWidth(),label={Text("نام کاربری انگلیسی")})
+        OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره با کد کشور")})
+        Button(onClick={onSave(name,username,phone)},enabled=!busy,modifier=Modifier.fillMaxWidth()){
+            Text(if(busy)"در حال ذخیره..." else "ساخت حساب")
+        }
+        StatusLine(status)
+    }
+}
+
+@Composable
+private fun ChatsView(
+    chats:List<IopoChat>,status:String,busy:Boolean,
+    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onLogout:()->Unit
+){
+    var title by remember{mutableStateOf("")}
+    Column(Modifier.fillMaxSize()){
+        Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
+            Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold)
+            Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+        }
+        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+            OutlinedTextField(title,{title=it},Modifier.weight(1f),label={Text("نام گروه جدید")},singleLine=true)
+            Spacer(Modifier.width(8.dp))
+            Button(onClick={onCreate(title);title=""},enabled=!busy&&title.isNotBlank()){Text("ساخت گروه")}
+        }
+        if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه بساز.",Modifier.padding(18.dp),color=Color.Gray)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
+            items(chats){chat->
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(chat)},
+                    colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
+                    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+                        Icon(if(chat.type=="group")Icons.Default.Groups else Icons.Default.Chat,null,tint=Purple)
+                        Spacer(Modifier.width(12.dp))
+                        Column{
+                            Text(chat.title,fontWeight=FontWeight.Bold)
+                            Text(if(chat.type=="group")"گروه" else "گفتگوی خصوصی",color=Color.Gray,fontSize=12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        StatusLine(status)
+        TextButton(onClick=onLogout,modifier=Modifier.align(Alignment.End)){Text("خروج از حساب")}
+    }
+}
+
+@Composable
+private fun ChatView(
+    chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,
+    onBack:()->Unit,onSend:(String)->Unit
+){
+    var draft by remember{mutableStateOf("")}
+    Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
+            Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
+            items(items){item->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start){
+                    Surface(color=if(item.senderId==myId)Pale else Color.White,shape=RoundedCornerShape(14.dp)){
+                        Text(item.body,Modifier.padding(12.dp))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+        StatusLine(status)
+        Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+            OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
+            IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
+                Icon(Icons.Default.Send,"ارسال",tint=Purple)
             }
         }
     }
 }
 
 @Composable
-private fun EmptyState(message: String) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(message, color = Color.Gray)
+private fun StatusLine(text:String){
+    if(text.isNotBlank())Text(text,Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),color=Purple,fontSize=12.sp)
+}
+
+@Composable
+private fun CenterText(text:String){
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+        Column(horizontalAlignment=Alignment.CenterHorizontally){
+            CircularProgressIndicator(color=Purple)
+            Spacer(Modifier.height(12.dp))
+            Text(text)
+        }
     }
 }
