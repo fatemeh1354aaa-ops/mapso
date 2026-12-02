@@ -256,8 +256,12 @@ class MainActivity:ComponentActivity(){
             try{
                 val peer=if(chat.type=="direct")api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId} else null
                 val blocked=peer?.let{api.isBlocked(s,it)}?:false
-                val rows=api.messages(s,chat.id)
-                runOnUiThread{messages=rows;replyTarget=null;activePeerBlocked=blocked;busy=false;status=if(blocked)"این کاربر را مسدود کرده‌ای؛ برای ادامه گفتگو رفع مسدودی کن." else ""}
+                if(blocked){
+                    runOnUiThread{messages=emptyList();replyTarget=null;activePeerBlocked=true;busy=false;status="این کاربر را مسدود کرده‌ای؛ برای ادامه گفتگو از منو رفع مسدودی کن."}
+                }else{
+                    val rows=api.messages(s,chat.id)
+                    runOnUiThread{messages=rows;replyTarget=null;activePeerBlocked=false;busy=false;status=""}
+                }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
     }
