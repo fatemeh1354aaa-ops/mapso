@@ -106,6 +106,7 @@ class MainActivity:ComponentActivity(){
     private var profileAvatar by mutableStateOf("")
     private var notificationItems by mutableStateOf<List<IopoNotification>>(emptyList())
     private var pendingLocationPermission=false
+    private var appVisible=false
     private lateinit var localDeviceId:String
     private var activeDeviceIsPrimary=false
     private var deviceSessions by mutableStateOf<List<IopoDeviceSession>>(emptyList())
@@ -287,7 +288,7 @@ class MainActivity:ComponentActivity(){
                 val current=active?.id
                 worker.execute{
                     try{
-                        if(current!=null && active?.type=="direct")api.markChatRead(s,current)
+                        if(current!=null && appVisible && active?.type=="direct")api.markChatRead(s,current)
                         val latestMessages=if(current!=null)api.messages(s,current) else null
                         if(current!=null && latestMessages!=null)autoDownloadAttachments(latestMessages,s)
                         val latestNotifications=api.notifications(s)
@@ -955,6 +956,7 @@ class MainActivity:ComponentActivity(){
     }
 
     override fun onStop(){
+        appVisible=false
         lifecycleHandler.removeCallbacks(heartbeatRunnable)
         if(appSettings.batterySaver) stopRealtime()
         super.onStop()
@@ -962,6 +964,7 @@ class MainActivity:ComponentActivity(){
 
     override fun onStart(){
         super.onStart()
+        appVisible=true
         if(session!=null && profileOk && !isFinishing){
             worker.execute{
                 try{
@@ -1615,7 +1618,6 @@ private fun SettingsView(
                     OutlinedButton(onClick=onLoadDevices,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("به‌روزرسانی فهرست دستگاه‌ها")}
                     if(devices.isEmpty())Text("برای دیدن دستگاه‌های واردشده، فهرست را به‌روزرسانی کن.",color=Color.Gray)
                     devices.forEach{device->
-                        val created=try{java.time.Instant.parse(device.createdAt)}catch(_:Exception){java.time.Instant.now()}
                         val currentCreated=devices.firstOrNull{it.deviceId==currentDeviceId}?.createdAt?.let{try{java.time.Instant.parse(it)}catch(_:Exception){null}}
                         val canManage=currentDeviceIsPrimary || (currentCreated?.isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(10)))==true)
                         Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)){
