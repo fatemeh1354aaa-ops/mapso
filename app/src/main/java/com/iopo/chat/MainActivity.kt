@@ -84,6 +84,7 @@ class MainActivity:ComponentActivity(){
     private var active by mutableStateOf<IopoChat?>(null)
     private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
     private var replyTarget by mutableStateOf<IopoMessage?>(null)
+    private var groupMemberItems by mutableStateOf<List<IopoGroupMember>>(emptyList())
     private var appSettings by mutableStateOf(IopoSettings())
     private var settingsScreen by mutableStateOf(false)
     private var notificationsScreen by mutableStateOf(false)
@@ -123,7 +124,7 @@ class MainActivity:ComponentActivity(){
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
-                            ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer)
+                            ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,groupMemberItems,::loadGroupMembers,::removeGroupMember)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
@@ -282,6 +283,17 @@ class MainActivity:ComponentActivity(){
         val s=session?:return;val chat=active?:return
         if(item.type!="text"||item.deleted)return
         worker.execute{try{api.send(s,chat.id,"↪ پیام هدایت‌شده:\n"+item.body);val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام هدایت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"هدایت پیام ناموفق بود"}}}
+    }
+    private fun loadGroupMembers(){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="group")return
+        worker.execute{try{val rows=api.groupMembers(s,chat.id);runOnUiThread{groupMemberItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت اعضای گروه ناموفق بود"}}}
+    }
+
+    private fun removeGroupMember(userId:String){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="group"||userId==s.userId)return
+        worker.execute{try{api.removeGroupMember(s,chat.id,userId);val rows=api.groupMembers(s,chat.id);runOnUiThread{groupMemberItems=rows;status="عضو از گروه حذف شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"حذف عضو ناموفق بود"}}}
     }
     private fun addGroupMember(username:String){
         val s=session?:return;val chat=active?:return
