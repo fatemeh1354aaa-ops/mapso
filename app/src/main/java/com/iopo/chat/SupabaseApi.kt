@@ -100,6 +100,34 @@ class SupabaseApi {
         return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoMessage(x.getString("id"),x.getString("sender_id"),x.optString("body"))}
     }
 
+    fun chatMemberIds(s:IopoSession,chatId:String):List<String>{
+        val chat=URLEncoder.encode("eq.$chatId","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/chat_members?select=user_id&chat_id=$chat",s.accessToken))
+        return (0 until rows.length()).map{rows.getJSONObject(it).getString("user_id")}
+    }
+
+    fun createCall(s:IopoSession,chatId:String,callType:String):String{
+        val row=JSONArray(call("POST","/rest/v1/calls?select=id",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("initiated_by",s.userId).put("call_type",callType),
+            "return=representation")).getJSONObject(0)
+        return row.getString("id")
+    }
+
+    fun sendCallSignal(s:IopoSession,callId:String,chatId:String,recipientId:String,type:String,payload:JSONObject=JSONObject()){
+        call("POST","/rest/v1/call_signals",s.accessToken,
+            JSONObject().put("call_id",callId).put("chat_id",chatId)
+                .put("sender_id",s.userId).put("recipient_id",recipientId)
+                .put("signal_type",type).put("payload",payload),
+            "return=minimal")
+    }
+
+    fun finishCall(s:IopoSession,callId:String){
+        val id=URLEncoder.encode("eq.$callId","UTF-8")
+        call("PATCH","/rest/v1/calls?id=$id",s.accessToken,
+            JSONObject().put("status","ended").put("ended_at",java.time.Instant.now().toString()),
+            "return=minimal")
+    }
+
     fun send(s:IopoSession,chatId:String,body:String){
         call("POST","/rest/v1/messages",s.accessToken,
             JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body).put("message_type","text"),
