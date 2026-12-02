@@ -283,18 +283,18 @@ class SupabaseApi {
 
     fun editMessage(s:IopoSession,messageId:String,newBody:String){
         val id=URLEncoder.encode("eq.$messageId","UTF-8")
-        call("PATCH","/rest/v1/messages?id=$id&sender_id=eq.\${s.userId}&deleted_for_everyone_at=is.null",s.accessToken,
+        call("PATCH","/rest/v1/messages?id=$id&sender_id=eq.${s.userId}&deleted_for_everyone_at=is.null",s.accessToken,
             JSONObject().put("body",newBody.trim()).put("edited_at",java.time.Instant.now().toString()),"return=minimal")
     }
 
     fun deleteMessage(s:IopoSession,messageId:String){
         val id=URLEncoder.encode("eq.$messageId","UTF-8")
-        call("PATCH","/rest/v1/messages?id=$id&sender_id=eq.\${s.userId}&deleted_for_everyone_at=is.null",s.accessToken,
+        call("PATCH","/rest/v1/messages?id=$id&sender_id=eq.${s.userId}&deleted_for_everyone_at=is.null",s.accessToken,
             JSONObject().put("body",JSONObject.NULL).put("deleted_for_everyone_at",java.time.Instant.now().toString()),"return=minimal")
     }
 
     fun profile(s:IopoSession):Pair<String,String>{
-        val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/profiles?select=display_name,username,avatar_url&id=$uid&limit=1",s.accessToken))
         if(rows.length()==0)error("پروفایل پیدا نشد.")
         val row=rows.getJSONObject(0)
@@ -303,7 +303,7 @@ class SupabaseApi {
 
     fun updateProfile(s:IopoSession,displayName:String){
         require(displayName.trim().length in 2..40){"نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد."}
-        val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         call("PATCH","/rest/v1/profiles?id=$uid",s.accessToken,
             JSONObject().put("display_name",displayName.trim()),"return=minimal")
     }
@@ -312,17 +312,17 @@ class SupabaseApi {
         require(bytes.isNotEmpty() && bytes.size<=5*1024*1024){"تصویر باید حداکثر ۵ مگابایت باشد."}
         require(mimeType in listOf("image/jpeg","image/png","image/webp")){"فقط JPG، PNG یا WebP مجاز است."}
         val ext=when(mimeType){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
-        val path="\${s.userId}/\${java.util.UUID.randomUUID()}.$ext"
-        storageRequest("POST","object/iopo-avatars/\${encodedPath(path)}",s,bytes,mimeType)
+        val path="${s.userId}/${java.util.UUID.randomUUID()}.$ext"
+        storageRequest("POST","object/iopo-avatars/${encodedPath(path)}",s,bytes,mimeType)
         val publicUrl="$base/storage/v1/object/public/iopo-avatars/$path"
-        val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         call("PATCH","/rest/v1/profiles?id=$uid",s.accessToken,
             JSONObject().put("avatar_url",publicUrl),"return=minimal")
         return publicUrl
     }
 
     fun addGroupMember(s:IopoSession,chatId:String,username:String){
-        val user=URLEncoder.encode("eq.\${username.trim().lowercase()}","UTF-8")
+        val user=URLEncoder.encode("eq.${username.trim().lowercase()}","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/profiles?select=id&username=$user&limit=1",s.accessToken))
         if(rows.length()==0)error("این نام کاربری پیدا نشد.")
         val target=rows.getJSONObject(0).getString("id")
@@ -338,7 +338,7 @@ class SupabaseApi {
     }
 
     fun isBlocked(s:IopoSession,targetId:String):Boolean{
-        val owner=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        val owner=URLEncoder.encode("eq.${s.userId}","UTF-8")
         val target=URLEncoder.encode("eq.$targetId","UTF-8")
         return JSONArray(call("GET","/rest/v1/user_blocks?select=blocked_id&blocker_id=$owner&blocked_id=$target&limit=1",s.accessToken)).length()>0
     }
