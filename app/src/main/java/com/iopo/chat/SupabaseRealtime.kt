@@ -57,6 +57,8 @@ class SupabaseRealtime(
                 .put("table", "call_signals").put("filter", "recipient_id=eq.${session.userId}"))
             changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
                 .put("table", "notifications").put("filter", "user_id=eq.${session.userId}"))
+            changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
+                .put("table", "notifications").put("filter", "user_id=eq.${session.userId}"))
             val config = JSONObject()
                 .put("broadcast", JSONObject().put("ack", false).put("self", false))
                 .put("presence", JSONObject().put("enabled", false))
@@ -95,6 +97,7 @@ class SupabaseRealtime(
                         when (data.optString("table")) {
                             "messages" -> onMessagesChanged()
                             "call_signals" -> data.optJSONObject("record")?.let(onCallSignal)
+                            "notifications" -> onMessagesChanged()
                             "notifications" -> onNotificationsChanged()
                         }
                     }
