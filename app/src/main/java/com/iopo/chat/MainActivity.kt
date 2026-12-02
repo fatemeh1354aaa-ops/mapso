@@ -357,7 +357,16 @@ class MainActivity:ComponentActivity(){
             api.revokeDevice(s,localDeviceId,targetId)
             val rows=api.deviceSessions(s)
             runOnUiThread{deviceSessions=rows;busy=false;status="دستگاه از حساب خارج شد؛ با بررسی بعدی برنامه، نشست آن بسته می‌شود."}
-        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خروج دستگاه ناموفق بود"}}}
+        }catch(e:Exception){
+            val raw=e.message.orEmpty()
+            val message=when{
+                raw.contains("wait_10_days",true)->"این دستگاه باید ۱۰ روز از زمان ورودش بگذرد تا بتواند دستگاه‌های دیگر را خارج کند."
+                raw.contains("primary_device_protected",true)->"دستگاه اصلی حساب قابل خارج‌کردن نیست."
+                raw.contains("current_device_not_active",true)->"نشست این دستگاه فعال نیست؛ دوباره وارد حساب شو."
+                else->raw.ifBlank{"خروج دستگاه ناموفق بود"}
+            }
+            runOnUiThread{busy=false;status=message}
+        }}
     }
 
     private fun sendMessage(text:String){
