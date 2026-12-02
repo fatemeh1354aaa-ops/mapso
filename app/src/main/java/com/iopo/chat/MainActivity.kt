@@ -382,6 +382,17 @@ class MainActivity:ComponentActivity(){
         }
     }
 
+    private fun openLocation(item:IopoMessage){
+        val parts=item.body.split(",")
+        if(parts.size!=2){status="مختصات این موقعیت معتبر نیست.";return}
+        try{
+            val lat=parts[0].toDouble()
+            val lon=parts[1].toDouble()
+            val uri=Uri.parse("geo:$lat,$lon?q=$lat,$lon")
+            startActivity(Intent(Intent.ACTION_VIEW,uri))
+        }catch(_:Exception){status="بازکردن نقشه ممکن نشد."}
+    }
+
     private fun startAudioCall(){ requestCallPermissions(false,false) }
     private fun startVideoCall(){ requestCallPermissions(true,false) }
 
@@ -616,14 +627,16 @@ private fun ChatsView(
     var title by remember{mutableStateOf("")}
     var username by remember{mutableStateOf("")}
     Column(Modifier.fillMaxSize()){
-        Column(Modifier.fillMaxWidth().background(Purple).padding(18.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f)){
+        Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                Column{
                     Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold)
                     Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
                 }
-                TextButton(onClick=onNotifications){Text("اعلان‌ها ${if(unread>0)"($unread)" else ""}",color=Color.White)}
-                TextButton(onClick=onSettings){Text("تنظیمات",color=Color.White)}
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
+                    TextButton(onClick=onSettings){Text("تنظیمات",color=Color.White)}
+                }
             }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -636,13 +649,13 @@ private fun ChatsView(
             Spacer(Modifier.width(8.dp))
             Button(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Text("گفتگو")}
         }
-        if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه بساز.",Modifier.padding(18.dp),color=Color.Gray)
+        if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
             items(chats){chat->
                 Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(chat)},
                     colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
                     Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                        Icon(if(chat.type=="group")Icons.Default.Groups else Icons.Default.Chat,null,tint=Purple)
+                        Text(if(chat.type=="group")"👥" else "💬",fontSize=22.sp)
                         Spacer(Modifier.width(12.dp))
                         Column{
                             Text(chat.title,fontWeight=FontWeight.Bold)
@@ -661,10 +674,13 @@ private fun ChatsView(
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
-    onAttach:(Uri)->Unit,onLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onOpenLocation:(IopoMessage)->Unit
+    onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,
+    onOpenLocation:(IopoMessage)->Unit
 ){
     var draft by remember{mutableStateOf("")}
-    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onAttach)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        uri?.let(onUpload)
+    }
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
@@ -675,29 +691,31 @@ private fun ChatView(
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
             items(items){item->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start){
-                    val label=when(item.type){
-                        "image"->"🖼 تصویر: ${item.body}"
-                        "video"->"🎬 ویدیو: ${item.body}"
-                        "audio"->"🎵 صدا: ${item.body}"
-                        "file"->"📎 فایل: ${item.body}"
-                        "location"->"📍 مشاهده موقعیت روی نقشه"
-                        else->item.body
+                    Surface(color=if(item.senderId==myId)Pale else Color.White,shape=RoundedCornerShape(14.dp)){
+                        Column(Modifier.widthIn(max=300.dp).padding(10.dp)){
+                            when(item.type){
+                                "location" -> {
+                                    Text("📍 موقعیت مکانی",fontWeight=FontWeight.Bold)
+                                    Text("موقعیت اشتراک‌گذاری‌شده؛ برای بازکردن نقشه لمس کن.",fontSize=12.sp,color=Color.Gray)
+                                    TextButton(onClick={onOpenLocation(item)}){Text("نمایش روی نقشه")}
+                                }
+                                "image","video","audio","file" -> {
+                                    Text(when(item.type){"image"->"🖼 تصویر";"video"->"🎬 ویدیو";"audio"->"🎵 صدا";else->"📎 فایل"},fontWeight=FontWeight.Bold)
+                                    Text(item.body,fontSize=12.sp,color=Color.Gray)
+                                    TextButton(onClick={onOpenAttachment(item)}){Text("بازکردن فایل")}
+                                }
+                                else -> Text(item.body)
+                            }
+                        }
                     }
-                    Surface(
-                        modifier=Modifier.clickable(enabled=(item.type=="location" || item.attachmentPath!=null)){
-                            if(item.type=="location")onOpenLocation(item) else onOpenAttachment(item)
-                        },
-                        color=if(item.senderId==myId)Pale else Color.White,
-                        shape=RoundedCornerShape(14.dp)
-                    ){Text(label,Modifier.padding(12.dp))}
                 }
                 Spacer(Modifier.height(6.dp))
             }
         }
         StatusLine(status)
-        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick={picker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎")}
-            TextButton(onClick=onLocation,enabled=!busy){Text("📍")}
+            TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
             OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
             IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
                 Icon(Icons.Default.Send,"ارسال",tint=Purple)
@@ -706,60 +724,57 @@ private fun ChatView(
     }
 }
 
-
-
 @Composable
 private fun SettingsView(
     settings:IopoSettings,status:String,busy:Boolean,
     onSave:(IopoSettings)->Unit,onBack:()->Unit
 ){
-    Column(Modifier.fillMaxSize().padding(18.dp)){
-        Row(verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=onBack){Text("بازگشت")}
-            Text("تنظیمات کلی",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Purple)
+    Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
+            Text("تنظیمات کلی",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
         }
-        Text("ظاهر برنامه",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
-        SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
-        Divider()
-        Text("حریم خصوصی و تماس",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
-        SettingSwitch("اجازه دریافت تماس صوتی و تصویری",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
-        SettingSwitch("نمایش عمومی شماره تلفن با رضایت من",settings.phonePublic){onSave(settings.copy(phonePublic=it))}
-        Text("اگر این گزینه خاموش باشد، شماره‌ات در فهرست عمومی نمایش داده نمی‌شود.",color=Color.Gray,fontSize=12.sp)
-        Divider()
-        Text("اعلان‌ها",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
-        SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
-        SettingSwitch("اعلان تماس‌های ورودی",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
-        Spacer(Modifier.height(16.dp))
-        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-        StatusLine(status)
+        Column(Modifier.fillMaxWidth().padding(18.dp)){
+            Text("حریم خصوصی و حساب",fontWeight=FontWeight.Bold,color=Purple)
+            SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
+            SettingSwitch("اجازه دریافت تماس",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
+            SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
+            SettingSwitch("اعلان تماس‌ها",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
+            Divider(Modifier.padding(vertical=12.dp))
+            Text("شماره تلفن",fontWeight=FontWeight.Bold,color=Purple)
+            Text("شماره‌ات به‌صورت پیش‌فرض خصوصی است. فقط با روشن‌کردن این گزینه اجازه می‌دهی در فهرست عمومی شماره‌ها نمایش داده شود.",fontSize=13.sp,color=Color.Gray)
+            SettingSwitch("نمایش عمومی شماره من (با اجازه خودم)",settings.phonePublic){onSave(settings.copy(phonePublic=it))}
+            StatusLine(if(busy)"در حال ذخیره تنظیمات…" else status)
+        }
     }
 }
 
 @Composable
-private fun SettingSwitch(label:String,value:Boolean,onChange:(Boolean)->Unit){
-    Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+private fun SettingSwitch(label:String,checked:Boolean,onChange:(Boolean)->Unit){
+    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f))
-        Switch(checked=value,onCheckedChange=onChange)
+        Switch(checked=checked,onCheckedChange=onChange)
     }
 }
 
 @Composable
 private fun NotificationsView(
-    notifications:List<IopoNotification>,onOpen:(IopoNotification)->Unit,onBack:()->Unit
+    items:List<IopoNotification>,onOpen:(IopoNotification)->Unit,onBack:()->Unit
 ){
-    Column(Modifier.fillMaxSize().padding(16.dp)){
-        Row(verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=onBack){Text("بازگشت")}
-            Text("اعلان‌ها",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Purple)
+    Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
+            Text("اعلان‌ها",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
         }
-        if(notifications.isEmpty())Text("اعلانی نداری.",Modifier.padding(18.dp),color=Color.Gray)
-        LazyColumn{
-            items(notifications){item->
-                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(item)}){
+        if(items.isEmpty())Text("فعلاً اعلانی نداری.",Modifier.padding(20.dp),color=Color.Gray)
+        LazyColumn(Modifier.fillMaxSize().padding(12.dp)){
+            items(items){notice->
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(notice)},
+                    colors=CardDefaults.cardColors(containerColor=if(notice.read)Color.White else Pale)){
                     Column(Modifier.padding(14.dp)){
-                        Text(if(item.read)item.type else "● ${item.type}",fontWeight=FontWeight.Bold)
-                        Text(item.preview)
-                        if(item.chatId!=null)Text("رفتن به گفتگو",color=Purple,fontSize=12.sp)
+                        Text(notice.type.replace("_"," "),fontWeight=FontWeight.Bold)
+                        Text(notice.preview)
+                        Text(if(notice.read)"خوانده‌شده" else "جدید",fontSize=11.sp,color=Purple)
                     }
                 }
             }
