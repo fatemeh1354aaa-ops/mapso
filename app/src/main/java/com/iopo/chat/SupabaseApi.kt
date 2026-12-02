@@ -10,7 +10,7 @@ import java.net.URLEncoder
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?)
 data class IopoChat(val id:String,val title:String,val type:String)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String)
-data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false)
+data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false)
 data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false,val batterySaver:Boolean=false,val chatFoldersEnabled:Boolean=true,val autoDownload:Boolean=false,val chatWallpaper:String="purple")
 data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
 data class IopoDeviceSession(val deviceId:String,val deviceName:String,val createdAt:String,val lastSeenAt:String,val isPrimary:Boolean)
