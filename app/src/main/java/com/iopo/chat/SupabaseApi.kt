@@ -9,7 +9,9 @@ import java.net.URLEncoder
 
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?)
 data class IopoChat(val id:String,val title:String,val type:String)
-data class IopoMessage(val id:String,val senderId:String,val body:String)
+data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null)
+data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false)
+data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
 
 class SupabaseApi {
     private val base = BuildConfig.SUPABASE_URL
@@ -116,8 +118,123 @@ class SupabaseApi {
 
     fun messages(s:IopoSession,chatId:String):List<IopoMessage>{
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body&chat_id=$chat&order=created_at.asc&limit=100",s.accessToken))
-        return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoMessage(x.getString("id"),x.getString("sender_id"),x.optString("body"))}
+        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,attachments(object_path,mime_type)&chat_id=$chat&order=created_at.asc&limit=100",s.accessToken))
+        return (0 until rows.length()).map{ index ->
+            val x=rows.getJSONObject(index)
+            val a=x.optJSONArray("attachments")?.optJSONObject(0)
+            IopoMessage(x.getString("id"),x.getString("sender_id"),x.optString("body"),
+                x.optString("message_type","text"),a?.optString("object_path"),a?.optString("mime_type"))
+        }
+    }
+
+    private fun encodedPath(path:String)=path.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
+
+    private fun storageRequest(method:String,path:String,s:IopoSession,bytes:ByteArray?=null,mime:String="application/octet-stream"):String{
+        val conn=URL("$base/storage/v1/$path").openConnection() as HttpURLConnection
+        try{
+            conn.requestMethod=method
+            conn.connectTimeout=20000;conn.readTimeout=30000
+            conn.setRequestProperty("apikey",key)
+            conn.setRequestProperty("Authorization","Bearer ${s.accessToken}")
+            if(bytes!=null){conn.doOutput=true;conn.setRequestProperty("Content-Type",mime);conn.outputStream.use{it.write(bytes)}}
+            val code=conn.responseCode
+            val stream=if(code in 200..299)conn.inputStream else conn.errorStream
+            val text=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
+            if(code !in 200..299)error("خطای فضای فایل ($code): $text")
+            return text
+        }finally{conn.disconnect()}
+    }
+
+    fun sendAttachment(s:IopoSession,chatId:String,fileName:String,mimeType:String,bytes:ByteArray){
+        require(bytes.isNotEmpty()){"فایل خالی است."}
+        require(bytes.size<=20*1024*1024){"حداکثر حجم فایل ۲۰ مگابایت است."}
+        val safeName=fileName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(90).ifBlank{"file"}
+        val path="$chatId/${s.userId}/${java.util.UUID.randomUUID()}_$safeName"
+        storageRequest("POST","object/chat-media/${encodedPath(path)}",s,bytes,mimeType)
+        try{
+            val type=when{
+                mimeType.startsWith("image/")->"image"
+                mimeType.startsWith("video/")->"video"
+                mimeType.startsWith("audio/")->"audio"
+                else->"file"
+            }
+            val row=JSONArray(call("POST","/rest/v1/messages?select=id",s.accessToken,
+                JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",fileName)
+                    .put("message_type",type),"return=representation")).getJSONObject(0)
+            call("POST","/rest/v1/attachments",s.accessToken,
+                JSONObject().put("message_id",row.getString("id")).put("uploaded_by",s.userId)
+                    .put("bucket_id","chat-media").put("object_path",path)
+                    .put("mime_type",mimeType).put("size_bytes",bytes.size),"return=minimal")
+        }catch(e:Exception){
+            try{storageRequest("DELETE","object/chat-media/${encodedPath(path)}",s)}catch(_:Exception){}
+            throw e
+        }
+    }
+
+    fun signedAttachmentUrl(s:IopoSession,path:String):String{
+        val body=JSONObject().put("expiresIn",900).toString().toByteArray(Charsets.UTF_8)
+        val result=JSONObject(storageRequest("POST","object/sign/chat-media/${encodedPath(path)}",s,body,"application/json"))
+        val signed=result.optString("signedURL")
+        if(signed.startsWith("http"))return signed
+        return base+if(signed.startsWith("/"))signed else "/$signed"
+    }
+
+    fun sendLocation(s:IopoSession,chatId:String,lat:Double,lon:Double,accuracy:Float?){
+        val body="$lat,$lon"
+        call("POST","/rest/v1/messages",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("sender_id",s.userId)
+                .put("body",body).put("message_type","location"),"return=minimal")
+        val expiry=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).apply{
+            timeZone=java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date(System.currentTimeMillis()+30*60*1000L))
+        call("POST","/rest/v1/location_shares",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("user_id",s.userId)
+                .put("latitude",lat).put("longitude",lon)
+                .put("accuracy_m",accuracy?.toDouble()?:JSONObject.NULL)
+                .put("expires_at",expiry),"return=minimal")
+    }
+
+    fun getSettings(s:IopoSession):IopoSettings{
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/user_settings?select=*&user_id=$uid&limit=1",s.accessToken))
+        if(rows.length()==0){
+            call("POST","/rest/v1/user_settings",s.accessToken,JSONObject().put("user_id",s.userId),"return=minimal")
+        }
+        val fresh=if(rows.length()==0)JSONObject() else rows.getJSONObject(0)
+        val p=JSONArray(call("GET","/rest/v1/private_profiles?select=phone_public&user_id=$uid&limit=1",s.accessToken))
+        return IopoSettings(fresh.optBoolean("dark_mode",false),fresh.optBoolean("allow_calls",true),
+            fresh.optBoolean("notify_messages",true),fresh.optBoolean("notify_calls",true),
+            p.optJSONObject(0)?.optBoolean("phone_public",false)?:false)
+    }
+
+    fun saveSettings(s:IopoSession,settings:IopoSettings){
+        call("POST","/rest/v1/user_settings?on_conflict=user_id",s.accessToken,
+            JSONObject().put("user_id",s.userId).put("dark_mode",settings.darkMode)
+                .put("allow_calls",settings.allowCalls).put("notify_messages",settings.notifyMessages)
+                .put("notify_calls",settings.notifyCalls),
+            "resolution=merge-duplicates,return=minimal")
+        call("POST","/rest/v1/rpc/set_phone_public_consent",s.accessToken,
+            JSONObject().put("p_public",settings.phonePublic))
+    }
+
+    fun notifications(s:IopoSession):List<IopoNotification>{
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/notifications?select=id,notification_type,payload,read_at&user_id=$uid&order=created_at.desc&limit=50",s.accessToken))
+        return (0 until rows.length()).map{ i ->
+            val x=rows.getJSONObject(i);val p=x.optJSONObject("payload")?:JSONObject()
+            IopoNotification(x.getString("id"),x.optString("notification_type"),
+                p.optString("preview",p.optString("sender_name","اعلان جدید")),
+                p.optString("chat_id").takeIf{it.isNotBlank()},!x.isNull("read_at"))
+        }
+    }
+
+    fun markNotificationRead(s:IopoSession,id:String){
+        val encoded=URLEncoder.encode("eq.$id","UTF-8")
+        val now=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).apply{
+            timeZone=java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date())
+        call("PATCH","/rest/v1/notifications?id=$encoded",s.accessToken,
+            JSONObject().put("read_at",now),"return=minimal")
     }
 
     fun chatMemberIds(s:IopoSession,chatId:String):List<String>{
