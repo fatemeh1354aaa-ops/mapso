@@ -315,6 +315,36 @@ class MainActivity:ComponentActivity(){
         }
     }
 
+    private fun startPresenceHeartbeat(){
+        lifecycleHandler.removeCallbacks(heartbeatRunnable)
+        lifecycleHandler.post(heartbeatRunnable)
+    }
+    private fun refreshPeerPresence(){
+        val s=session?:return
+        val chat=active?:return
+        if(chat.type!="direct")return
+        worker.execute{try{
+            val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}?:return@execute
+            val value=api.presence(s,peer)
+            runOnUiThread{if(active?.id==chat.id)peerPresence=value}
+        }catch(_:Exception){}}
+    }
+    private fun loadDeviceSessions(){
+        val s=session?:return
+        busy=true
+        worker.execute{try{val rows=api.deviceSessions(s);runOnUiThread{deviceSessions=rows;busy=false}}
+            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت دستگاه‌ها ناموفق بود"}}}
+    }
+    private fun revokeDevice(targetId:String){
+        val s=session?:return
+        busy=true
+        worker.execute{try{
+            api.revokeDevice(s,localDeviceId,targetId)
+            val rows=api.deviceSessions(s)
+            runOnUiThread{deviceSessions=rows;busy=false;status="دستگاه از حساب خارج شد؛ با بررسی بعدی برنامه، نشست آن بسته می‌شود."}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خروج دستگاه ناموفق بود"}}}
+    }
+
     private fun sendMessage(text:String){
         val s=session?:return;val chat=active?:return
         if(text.isBlank())return
