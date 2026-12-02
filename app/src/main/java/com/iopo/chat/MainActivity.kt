@@ -102,9 +102,9 @@ class MainActivity:ComponentActivity(){
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
                             {stopRealtime();active=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
-                            ::pickAttachment,::shareLocation,::openAttachment)
+                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
-                            {settingsScreen=true},{loadNotifications()},{::logout})
+                            {settingsScreen=true},{loadNotifications()},::logout)
                     }
                     incomingCall?.let { invite ->
                         AlertDialog(
@@ -289,10 +289,6 @@ class MainActivity:ComponentActivity(){
         }
     }
 
-    private fun pickAttachment(){
-        // The document picker is launched by the chat composable.
-    }
-
     private fun uploadPickedAttachment(uri:Uri){
         val s=session?:return
         val chat=active?:return
@@ -309,6 +305,13 @@ class MainActivity:ComponentActivity(){
                 runOnUiThread{if(active?.id==chat.id)messages=rows;status="فایل ارسال شد."}
             }catch(e:Exception){runOnUiThread{status=e.message?:"ارسال فایل ناموفق بود"}}
         }
+    }
+
+    private fun openLocationMessage(item:IopoMessage){
+        val parts=item.body.split(",")
+        if(parts.size!=2)return
+        val uri=Uri.parse("https://www.google.com/maps/search/?api=1&query=${parts[0]},${parts[1]}")
+        try{startActivity(Intent(Intent.ACTION_VIEW,uri))}catch(_:Exception){status="نقشه در دسترس نیست."}
     }
 
     private fun openAttachment(item:IopoMessage){
@@ -596,15 +599,22 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)
 
 @Composable
 private fun ChatsView(
-    chats:List<IopoChat>,status:String,busy:Boolean,
-    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,onLogout:()->Unit
+    chats:List<IopoChat>,status:String,busy:Boolean,unread:Int,
+    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,
+    onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit
 ){
     var title by remember{mutableStateOf("")}
     var username by remember{mutableStateOf("")}
     Column(Modifier.fillMaxSize()){
-        Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
-            Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold)
-            Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().background(Purple).padding(18.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){
+                    Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold)
+                    Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+                }
+                TextButton(onClick=onNotifications){Text("اعلان‌ها ${if(unread>0)"($unread)" else ""}",color=Color.White)}
+                TextButton(onClick=onSettings){Text("تنظیمات",color=Color.White)}
+            }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             OutlinedTextField(title,{title=it},Modifier.weight(1f),label={Text("نام گروه جدید")},singleLine=true)
@@ -640,9 +650,11 @@ private fun ChatsView(
 @Composable
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,
-    onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit
+    onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
+    onAttach:(Uri)->Unit,onLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onOpenLocation:(IopoMessage)->Unit
 ){
     var draft by remember{mutableStateOf("")}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onAttach)}
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
@@ -653,15 +665,29 @@ private fun ChatView(
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
             items(items){item->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start){
-                    Surface(color=if(item.senderId==myId)Pale else Color.White,shape=RoundedCornerShape(14.dp)){
-                        Text(item.body,Modifier.padding(12.dp))
+                    val label=when(item.type){
+                        "image"->"🖼 تصویر: ${item.body}"
+                        "video"->"🎬 ویدیو: ${item.body}"
+                        "audio"->"🎵 صدا: ${item.body}"
+                        "file"->"📎 فایل: ${item.body}"
+                        "location"->"📍 مشاهده موقعیت روی نقشه"
+                        else->item.body
                     }
+                    Surface(
+                        modifier=Modifier.clickable(enabled=(item.type=="location" || item.attachmentPath!=null)){
+                            if(item.type=="location")onOpenLocation(item) else onOpenAttachment(item)
+                        },
+                        color=if(item.senderId==myId)Pale else Color.White,
+                        shape=RoundedCornerShape(14.dp)
+                    ){Text(label,Modifier.padding(12.dp))}
                 }
                 Spacer(Modifier.height(6.dp))
             }
         }
         StatusLine(status)
-        Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick={picker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎")}
+            TextButton(onClick=onLocation,enabled=!busy){Text("📍")}
             OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
             IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
                 Icon(Icons.Default.Send,"ارسال",tint=Purple)
@@ -670,6 +696,66 @@ private fun ChatView(
     }
 }
 
+
+
+@Composable
+private fun SettingsView(
+    settings:IopoSettings,status:String,busy:Boolean,
+    onSave:(IopoSettings)->Unit,onBack:()->Unit
+){
+    Column(Modifier.fillMaxSize().padding(18.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت")}
+            Text("تنظیمات کلی",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Purple)
+        }
+        Text("ظاهر برنامه",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
+        SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
+        Divider()
+        Text("حریم خصوصی و تماس",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
+        SettingSwitch("اجازه دریافت تماس صوتی و تصویری",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
+        SettingSwitch("نمایش عمومی شماره تلفن با رضایت من",settings.phonePublic){onSave(settings.copy(phonePublic=it))}
+        Text("اگر این گزینه خاموش باشد، شماره‌ات در فهرست عمومی نمایش داده نمی‌شود.",color=Color.Gray,fontSize=12.sp)
+        Divider()
+        Text("اعلان‌ها",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
+        SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
+        SettingSwitch("اعلان تماس‌های ورودی",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
+        Spacer(Modifier.height(16.dp))
+        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        StatusLine(status)
+    }
+}
+
+@Composable
+private fun SettingSwitch(label:String,value:Boolean,onChange:(Boolean)->Unit){
+    Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+        Text(label,Modifier.weight(1f))
+        Switch(checked=value,onCheckedChange=onChange)
+    }
+}
+
+@Composable
+private fun NotificationsView(
+    notifications:List<IopoNotification>,onOpen:(IopoNotification)->Unit,onBack:()->Unit
+){
+    Column(Modifier.fillMaxSize().padding(16.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت")}
+            Text("اعلان‌ها",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Purple)
+        }
+        if(notifications.isEmpty())Text("اعلانی نداری.",Modifier.padding(18.dp),color=Color.Gray)
+        LazyColumn{
+            items(notifications){item->
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(item)}){
+                    Column(Modifier.padding(14.dp)){
+                        Text(if(item.read)item.type else "● ${item.type}",fontWeight=FontWeight.Bold)
+                        Text(item.preview)
+                        if(item.chatId!=null)Text("رفتن به گفتگو",color=Purple,fontSize=12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun CallView(
