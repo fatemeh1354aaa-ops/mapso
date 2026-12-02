@@ -79,6 +79,7 @@ class MainActivity:ComponentActivity(){
     private var chats by mutableStateOf<List<IopoChat>>(emptyList())
     private var active by mutableStateOf<IopoChat?>(null)
     private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
+    private var replyTarget by mutableStateOf<IopoMessage?>(null)
     private var appSettings by mutableStateOf(IopoSettings())
     private var settingsScreen by mutableStateOf(false)
     private var notificationsScreen by mutableStateOf(false)
@@ -235,11 +236,11 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun openChat(chat:IopoChat){
-        active=chat;busy=true;messages=emptyList()
+        active=chat;replyTarget=null;busy=true;messages=emptyList()
         startRealtime(chat.id)
         val s=session?:return
         worker.execute{
-            try{val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;busy=false;status=""}}
+            try{val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;replyTarget=null;busy=false;status=""}}
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
     }
@@ -249,12 +250,28 @@ class MainActivity:ComponentActivity(){
         if(text.isBlank())return
         busy=true
         worker.execute{
-            try{api.send(s,chat.id,text.trim());val rows=api.messages(s,chat.id)
+            try{api.send(s,chat.id,text.trim(),replyTarget?.id);val rows=api.messages(s,chat.id)
                 runOnUiThread{messages=rows;busy=false;status=""}}
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال پیام ناموفق بود"}}
         }
     }
 
+    private fun editMessage(item:IopoMessage,newBody:String){
+        val s=session?:return
+        if(item.senderId!=s.userId||newBody.isBlank())return
+        worker.execute{try{api.editMessage(s,item.id,newBody);val chat=active?:return@execute;val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام ویرایش شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"ویرایش پیام ناموفق بود"}}}
+    }
+    private fun deleteMessage(item:IopoMessage){
+        val s=session?:return
+        if(item.senderId!=s.userId)return
+        worker.execute{try{api.deleteMessage(s,item.id);val chat=active?:return@execute;val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام برای همه حذف شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"حذف پیام ناموفق بود"}}}
+    }
+    private fun setReplyTarget(item:IopoMessage){replyTarget=if(item.id.isBlank())null else item}
+    private fun forwardMessage(item:IopoMessage){
+        val s=session?:return;val chat=active?:return
+        if(item.type!="text"||item.deleted)return
+        worker.execute{try{api.send(s,chat.id,"↪ پیام هدایت‌شده:\n"+item.body);val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام هدایت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"هدایت پیام ناموفق بود"}}}
+    }
     private fun newGroup(title:String){
         val s=session?:return
         if(title.isBlank())return
