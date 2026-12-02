@@ -315,9 +315,9 @@ class MainActivity:ComponentActivity(){
                 }
             }
             "answer"->if(callId==activeCallId)callManager?.applyAnswer(payload.optString("sdp")){error->runOnUiThread{callStatus=error}}
-            "ice"->if(callId==activeCallId){
-                val candidate=payload
-                if(callManager!=null)callManager?.addRemoteIce(candidate) else pendingIce.add(candidate)
+            "ice"->{
+                if(callManager!=null && callId==activeCallId) callManager?.addRemoteIce(payload)
+                else if(activeCallId==null) pendingIce.add(payload)
             }
             "accept"->if(callId==activeCallId)callStatus="تماس پذیرفته شد؛ در حال اتصال…"
             "reject"->if(callId==activeCallId){callStatus="تماس رد شد.";endCall(false)}
