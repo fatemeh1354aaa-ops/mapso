@@ -493,8 +493,9 @@ class MainActivity:ComponentActivity(){
         busy=true
         worker.execute{
             try{
+                if(chat.type!="direct") error("تماس فقط در گفتگوی خصوصی دونفره فعال است.")
                 val peers=api.chatMemberIds(s,chat.id).filter{it!=s.userId}
-                if(peers.size!=1) error("تماس فعلاً فقط در گفتگوی دونفره قابل استفاده است.")
+                if(peers.size!=1) error("تماس فقط بین دو نفر قابل استفاده است.")
                 val peerId=peers.first()
                 val callId=api.createCall(s,chat.id,if(video)"video" else "audio")
                 runOnUiThread{
