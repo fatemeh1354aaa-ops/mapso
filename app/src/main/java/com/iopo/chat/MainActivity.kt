@@ -1325,10 +1325,9 @@ private fun SettingsView(
                     Button(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E))){Text("خروج از حساب")}
                 }
             }
-            StatusLine(if(busy)"در حال ذخیره…" else status)
+            StatusLine(if(busy)"در حال ذخیره…" else localStatus.ifBlank{status})
         }
     }
-}
 
 @Composable
 private fun InfoSettingsPage(title:String,description:String){
