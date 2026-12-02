@@ -39,32 +39,6 @@ class WebRtcCallManager(
     private var remoteRenderer: SurfaceViewRenderer? = null
     private var localRenderer: SurfaceViewRenderer? = null
 
-    init {
-        PeerConnectionFactory.initialize(
-            PeerConnectionFactory.InitializationOptions.builder(appContext)
-                .createInitializationOptions()
-        )
-        factory = PeerConnectionFactory.builder()
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
-            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
-            .createPeerConnectionFactory()
-
-        val iceServers = listOf(
-            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
-        )
-        val config = PeerConnection.RTCConfiguration(iceServers).apply {
-            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-        }
-        peer = factory.createPeerConnection(config, observer)
-            ?: error("ساخت ارتباط تماس ناموفق بود.")
-
-        audioSource = factory.createAudioSource(MediaConstraints())
-        audioTrack = factory.createAudioTrack("iopo-audio", audioSource)
-        peer.addTrack(audioTrack, listOf("iopo-stream"))
-
-        if (videoEnabled) createCamera()
-    }
-
     private val observer = object : PeerConnection.Observer {
         override fun onSignalingChange(state: PeerConnection.SignalingState) {}
         override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
@@ -102,6 +76,34 @@ class WebRtcCallManager(
         }
     }
 
+    init {
+        PeerConnectionFactory.initialize(
+            PeerConnectionFactory.InitializationOptions.builder(appContext)
+                .createInitializationOptions()
+        )
+        factory = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
+            .createPeerConnectionFactory()
+
+        val iceServers = listOf(
+            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+        )
+        val config = PeerConnection.RTCConfiguration(iceServers).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        }
+        peer = factory.createPeerConnection(config, observer)
+            ?: error("ساخت ارتباط تماس ناموفق بود.")
+
+        audioSource = factory.createAudioSource(MediaConstraints())
+        audioTrack = factory.createAudioTrack("iopo-audio", audioSource)
+        peer.addTrack(audioTrack, listOf("iopo-stream"))
+
+        if (videoEnabled) createCamera()
+    }
+
+
+
     private fun setRemoteVideo(track: VideoTrack?) {
         remoteVideo?.removeSink(remoteRenderer)
         remoteVideo = track
@@ -118,10 +120,10 @@ class WebRtcCallManager(
             ?: error("راه‌اندازی دوربین ناموفق بود.")
         textureHelper = SurfaceTextureHelper.create("IOPOCameraThread", eglBase.eglBaseContext)
         videoSource = factory.createVideoSource(false)
-        videoCapturer!!.initialize(textureHelper, appContext, videoSource!!.capturerObserver)
+        videoCapturer!!.initialize(textureHelper!!, appContext, videoSource!!.capturerObserver)
         videoCapturer!!.startCapture(1280, 720, 24)
         localVideo = factory.createVideoTrack("iopo-video", videoSource)
-        peer.addTrack(localVideo, listOf("iopo-stream"))
+        peer.addTrack(localVideo!!, listOf("iopo-stream"))
         localRenderer?.let { localVideo?.addSink(it) }
     }
 
