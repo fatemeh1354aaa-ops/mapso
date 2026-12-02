@@ -284,12 +284,17 @@ class MainActivity:ComponentActivity(){
                     callScreen=true
                     micEnabled=true
                     cameraEnabled=true
-                    createCallManager(video)
-                    callManager?.createOffer(
-                        {_,sdp->sendCallSignal("offer",JSONObject().put("sdp",sdp).put("media_type",activeCallType))},
-                        {error->runOnUiThread{callStatus="ساخت تماس ناموفق بود: "+error}}
-                    )
-                    callStatus="در حال تماس با عضو گفتگو…"
+                    try{
+                        createCallManager(video)
+                        callManager?.createOffer(
+                            {_,sdp->sendCallSignal("offer",JSONObject().put("sdp",sdp).put("media_type",activeCallType))},
+                            {error->runOnUiThread{callStatus="ساخت تماس ناموفق بود: "+error}}
+                        )
+                        callStatus="در حال تماس با عضو گفتگو…"
+                    }catch(e:Exception){
+                        endCall(false)
+                        status=e.message?:"راه‌اندازی تماس ناموفق بود"
+                    }
                 }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"شروع تماس ناموفق بود"}}
         }
@@ -371,7 +376,7 @@ class MainActivity:ComponentActivity(){
             pendingIce.filter{it.first==activeCallId}.forEach{callManager?.addRemoteIce(it.second)}
             pendingIce.removeAll{it.first==activeCallId}
             callStatus="در حال اتصال تماس…"
-        }catch(e:Exception){callStatus=e.message?:"راه‌اندازی تماس ناموفق بود"}
+        }catch(e:Exception){endCall(false);callStatus=e.message?:"راه‌اندازی تماس ناموفق بود"}
     }
 
     private fun rejectIncomingCall(){
