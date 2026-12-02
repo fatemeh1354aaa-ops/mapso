@@ -387,10 +387,19 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun openLocationMessage(item:IopoMessage){
-        val parts=item.body.split(",")
-        if(parts.size!=2)return
-        val uri=Uri.parse("https://www.google.com/maps/search/?api=1&query=${parts[0]},${parts[1]}")
-        try{startActivity(Intent(Intent.ACTION_VIEW,uri))}catch(_:Exception){status="نقشه در دسترس نیست."}
+        val shareId=item.body.removePrefix("share:")
+        if(shareId==item.body)return
+        val s=session?:return
+        worker.execute{
+            try{
+                val location=api.sharedLocation(s,shareId)
+                val uri=Uri.parse("https://www.google.com/maps/search/?api=1&query=${location.first},${location.second}")
+                runOnUiThread{
+                    try{startActivity(Intent(Intent.ACTION_VIEW,uri))}
+                    catch(_:Exception){status="نقشه در دسترس نیست."}
+                }
+            }catch(e:Exception){runOnUiThread{status=e.message?:"این موقعیت دیگر در دسترس نیست."}}
+        }
     }
 
     private fun openAttachment(item:IopoMessage){
