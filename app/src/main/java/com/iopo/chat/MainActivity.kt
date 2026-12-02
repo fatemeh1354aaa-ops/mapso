@@ -451,17 +451,6 @@ class MainActivity:ComponentActivity(){
         }
     }
 
-    private fun openLocation(item:IopoMessage){
-        val parts=item.body.split(",")
-        if(parts.size!=2){status="مختصات این موقعیت معتبر نیست.";return}
-        try{
-            val lat=parts[0].toDouble()
-            val lon=parts[1].toDouble()
-            val uri=Uri.parse("geo:$lat,$lon?q=$lat,$lon")
-            startActivity(Intent(Intent.ACTION_VIEW,uri))
-        }catch(_:Exception){status="بازکردن نقشه ممکن نشد."}
-    }
-
     private fun startAudioCall(){ requestCallPermissions(false,false) }
     private fun startVideoCall(){ requestCallPermissions(true,false) }
 
