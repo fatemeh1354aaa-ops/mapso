@@ -560,15 +560,24 @@ class MainActivity:ComponentActivity(){
         val payload=row.optJSONObject("payload")?:JSONObject()
         when(type){
             "offer"->{
-                if(!appSettings.allowCalls){
-                    val s=session
-                    if(s!=null)worker.execute{try{api.sendCallSignal(s,callId,row.optString("chat_id"),row.optString("sender_id"),"reject")}catch(_:Exception){}}
-                }else if(activeCallId==null && incomingCall==null) incomingCall=row
-                else{
-                    val s=session
-                    val chatId=row.optString("chat_id")
-                    val sender=row.optString("sender_id")
+                val s=session
+                val chatId=row.optString("chat_id")
+                val sender=row.optString("sender_id")
+                if(!appSettings.allowCalls || activeCallId!=null || incomingCall!=null || s==null){
                     if(s!=null)worker.execute{try{api.sendCallSignal(s,callId,chatId,sender,"reject")}catch(_:Exception){}}
+                }else{
+                    // Incoming calls are accepted only from a real two-member direct chat.
+                    worker.execute{
+                        val valid=try{
+                            val members=api.chatMemberIds(s,chatId).toSet()
+                            val direct=api.chats(s).any{it.id==chatId && it.type=="direct"}
+                            direct && members.size==2 && s.userId in members && sender in members && sender!=s.userId
+                        }catch(_:Exception){false}
+                        runOnUiThread{
+                            if(valid && activeCallId==null && incomingCall==null && appSettings.allowCalls) incomingCall=row
+                            else worker.execute{try{api.sendCallSignal(s,callId,chatId,sender,"reject")}catch(_:Exception){}}
+                        }
+                    }
                 }
             }
             "answer"->if(callId==activeCallId)callManager?.applyAnswer(payload.optString("sdp")){error->runOnUiThread{callStatus=error}}
@@ -753,8 +762,10 @@ private fun ChatView(
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
             Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp,modifier=Modifier.weight(1f))
-            IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی",tint=Color.White)}
-            IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری",tint=Color.White)}
+            if(chat.type=="direct"){
+                IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی دونفره",tint=Color.White)}
+                IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری دونفره",tint=Color.White)}
+            }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
             items(items){item->
