@@ -132,7 +132,7 @@ class MainActivity:ComponentActivity(){
             try{
                 val ok=api.hasProfile(s)
                 val list=if(ok)api.chats(s)else emptyList()
-                runOnUiThread{profileOk=ok;chats=list;busy=false;if(!ok)status="پروفایلت را تکمیل کن."}
+                runOnUiThread{profileOk=ok;chats=list;busy=false;if(ok)startRealtime(null);if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خطا در دریافت اطلاعات"}}
         }
     }
@@ -214,6 +214,174 @@ class MainActivity:ComponentActivity(){
                 runOnUiThread{chats=list;busy=false;openChat(group)}}
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ساخت گروه ناموفق بود"}}
         }
+    }
+
+
+    private fun startAudioCall(){ requestCallPermissions(false,false) }
+    private fun startVideoCall(){ requestCallPermissions(true,false) }
+
+    private fun requestCallPermissions(video:Boolean,incoming:Boolean){
+        val required=mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if(video) required.add(Manifest.permission.CAMERA)
+        val missing=required.filter{ContextCompat.checkSelfPermission(this,it)!=PackageManager.PERMISSION_GRANTED}
+        if(missing.isEmpty()){
+            if(incoming) acceptIncomingCallNow() else beginOutgoingCall(video)
+            return
+        }
+        pendingPermissionVideo=video
+        pendingPermissionIncoming=incoming
+        ActivityCompat.requestPermissions(this,missing.toTypedArray(),742)
+    }
+
+    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        if(requestCode==742){
+            if(grantResults.isNotEmpty() && grantResults.all{it==PackageManager.PERMISSION_GRANTED}){
+                if(pendingPermissionIncoming) acceptIncomingCallNow() else beginOutgoingCall(pendingPermissionVideo)
+            }else{
+                status="برای تماس، اجازهٔ میکروفون و در تماس تصویری دوربین لازم است."
+                callStatus=status
+            }
+            pendingPermissionIncoming=false
+        }
+    }
+
+    private var pendingPermissionIncoming=false
+
+    private fun beginOutgoingCall(video:Boolean){
+        val s=session?:return
+        val chat=active?:return
+        busy=true
+        worker.execute{
+            try{
+                val peers=api.chatMemberIds(s,chat.id).filter{it!=s.userId}
+                if(peers.size!=1) error("تماس فعلاً فقط در گفتگوی دونفره قابل استفاده است.")
+                val peerId=peers.first()
+                val callId=api.createCall(s,chat.id,if(video)"video" else "audio")
+                runOnUiThread{
+                    busy=false
+                    activeCallId=callId
+                    activePeerId=peerId
+                    activeCallChatId=chat.id
+                    activeCallType=if(video)"video" else "audio"
+                    activeCallIsCaller=true
+                    callScreen=true
+                    micEnabled=true
+                    cameraEnabled=true
+                    createCallManager(video)
+                    callManager?.createOffer(
+                        {_,sdp->sendCallSignal("offer",JSONObject().put("sdp",sdp).put("media_type",activeCallType))},
+                        {error->runOnUiThread{callStatus="ساخت تماس ناموفق بود: "+error}}
+                    )
+                    callStatus="در حال تماس با عضو گفتگو…"
+                }
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"شروع تماس ناموفق بود"}}
+        }
+    }
+
+    private fun createCallManager(video:Boolean){
+        callManager?.close()
+        callManager=WebRtcCallManager(
+            this,video,
+            {candidate->sendCallSignal("ice",candidate)},
+            {track->runOnUiThread{if(track!=null)callStatus="ویدیوی طرف مقابل وصل شد."}},
+            {state->runOnUiThread{callStatus=state}}
+        )
+    }
+
+    private fun sendCallSignal(type:String,payload:JSONObject=JSONObject()){
+        val s=session?:return
+        val callId=activeCallId?:return
+        val chatId=activeCallChatId?:return
+        val peerId=activePeerId?:return
+        worker.execute{
+            try{api.sendCallSignal(s,callId,chatId,peerId,type,payload)}
+            catch(e:Exception){runOnUiThread{callStatus=e.message?:"ارسال سیگنال تماس ناموفق بود"}}
+        }
+    }
+
+    private fun handleCallSignal(row:JSONObject){
+        val type=row.optString("signal_type")
+        val callId=row.optString("call_id")
+        val payload=row.optJSONObject("payload")?:JSONObject()
+        when(type){
+            "offer"->{
+                if(activeCallId==null && incomingCall==null) incomingCall=row
+                else{
+                    val s=session
+                    val chatId=row.optString("chat_id")
+                    val sender=row.optString("sender_id")
+                    if(s!=null)worker.execute{try{api.sendCallSignal(s,callId,chatId,sender,"reject")}catch(_:Exception){}}
+                }
+            }
+            "answer"->if(callId==activeCallId)callManager?.applyAnswer(payload.optString("sdp")){error->runOnUiThread{callStatus=error}}
+            "ice"->if(callId==activeCallId){
+                val candidate=payload
+                if(callManager!=null)callManager?.addRemoteIce(candidate) else pendingIce.add(candidate)
+            }
+            "accept"->if(callId==activeCallId)callStatus="تماس پذیرفته شد؛ در حال اتصال…"
+            "reject"->if(callId==activeCallId){callStatus="تماس رد شد.";endCall(false)}
+            "end"->if(callId==activeCallId){callStatus="تماس پایان یافت.";endCall(false)}
+        }
+    }
+
+    private fun acceptIncomingCall(){
+        val invite=incomingCall?:return
+        val video=invite.optJSONObject("payload")?.optString("media_type")=="video"
+        requestCallPermissions(video,true)
+    }
+
+    private fun acceptIncomingCallNow(){
+        val invite=incomingCall?:return
+        val payload=invite.optJSONObject("payload")?:JSONObject()
+        activeCallId=invite.optString("call_id")
+        activePeerId=invite.optString("sender_id")
+        activeCallChatId=invite.optString("chat_id")
+        activeCallType=if(payload.optString("media_type")=="video")"video" else "audio"
+        activeCallIsCaller=false
+        incomingCall=null
+        callScreen=true
+        micEnabled=true
+        cameraEnabled=true
+        val video=activeCallType=="video"
+        try{
+            createCallManager(video)
+            sendCallSignal("accept")
+            callManager?.acceptOffer(
+                payload.optString("sdp"),
+                {_,sdp->sendCallSignal("answer",JSONObject().put("sdp",sdp))},
+                {error->runOnUiThread{callStatus="پاسخ به تماس ناموفق بود: "+error}}
+            )
+            pendingIce.forEach{callManager?.addRemoteIce(it)}
+            pendingIce.clear()
+            callStatus="در حال اتصال تماس…"
+        }catch(e:Exception){callStatus=e.message?:"راه‌اندازی تماس ناموفق بود"}
+    }
+
+    private fun rejectIncomingCall(){
+        val invite=incomingCall?:return
+        val s=session
+        if(s!=null)worker.execute{
+            try{api.sendCallSignal(s,invite.optString("call_id"),invite.optString("chat_id"),invite.optString("sender_id"),"reject")}
+            catch(_:Exception){}
+        }
+        incomingCall=null
+    }
+
+    private fun endCall(sendRemote:Boolean){
+        val s=session
+        val callId=activeCallId
+        if(sendRemote && s!=null && callId!=null)sendCallSignal("end")
+        if(activeCallIsCaller && s!=null && callId!=null)worker.execute{try{api.finishCall(s,callId)}catch(_:Exception){}}
+        callManager?.close()
+        callManager=null
+        activeCallId=null
+        activePeerId=null
+        activeCallChatId=null
+        callScreen=false
+        activeCallIsCaller=false
+        pendingIce.clear()
+        incomingCall=null
     }
 
     private fun logout(){
