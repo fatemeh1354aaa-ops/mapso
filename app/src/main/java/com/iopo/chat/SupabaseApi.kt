@@ -367,6 +367,11 @@ class SupabaseApi {
         return JSONArray(call("GET","/rest/v1/user_blocks?select=blocked_id&blocker_id=$owner&blocked_id=$target&limit=1",s.accessToken)).length()>0
     }
 
+    fun unblockUser(s:IopoSession,targetId:String){
+        val owner=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        val target=URLEncoder.encode("eq.$targetId","UTF-8")
+        call("DELETE","/rest/v1/user_blocks?blocker_id=$owner&blocked_id=$target",s.accessToken)
+    }
     fun blockUser(s:IopoSession,targetId:String){
         call("POST","/rest/v1/user_blocks",s.accessToken,
             JSONObject().put("blocker_id",s.userId).put("blocked_id",targetId),"resolution=ignore-duplicates,return=minimal")
