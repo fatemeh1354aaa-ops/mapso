@@ -85,6 +85,7 @@ class MainActivity:ComponentActivity(){
     private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
     private var replyTarget by mutableStateOf<IopoMessage?>(null)
     private var groupMemberItems by mutableStateOf<List<IopoGroupMember>>(emptyList())
+    private var activePeerBlocked by mutableStateOf(false)
     private var appSettings by mutableStateOf(IopoSettings())
     private var settingsScreen by mutableStateOf(false)
     private var notificationsScreen by mutableStateOf(false)
@@ -124,7 +125,8 @@ class MainActivity:ComponentActivity(){
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
-                            ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
+                            ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
+                            groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
@@ -247,12 +249,16 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun openChat(chat:IopoChat){
-        active=chat;replyTarget=null;groupMemberItems=emptyList();busy=true;messages=emptyList()
+        active=chat;replyTarget=null;groupMemberItems=emptyList();activePeerBlocked=false;busy=true;messages=emptyList()
         startRealtime(chat.id)
         val s=session?:return
         worker.execute{
-            try{val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;replyTarget=null;busy=false;status=""}}
-            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
+            try{
+                val peer=if(chat.type=="direct")api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId} else null
+                val blocked=peer?.let{api.isBlocked(s,it)}?:false
+                val rows=api.messages(s,chat.id)
+                runOnUiThread{messages=rows;replyTarget=null;activePeerBlocked=blocked;busy=false;status=if(blocked)"این کاربر را مسدود کرده‌ای؛ برای ادامه گفتگو رفع مسدودی کن." else ""}
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
     }
 
@@ -262,7 +268,12 @@ class MainActivity:ComponentActivity(){
         busy=true
         worker.execute{
             val reply=replyTarget
-            try{api.send(s,chat.id,text.trim(),reply?.id);val rows=api.messages(s,chat.id)
+            try{
+                if(chat.type=="direct"){
+                    val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}
+                    if(peer!=null&&api.isBlocked(s,peer))error("این کاربر را مسدود کرده‌ای؛ ابتدا رفع مسدودی کن.")
+                }
+                api.send(s,chat.id,text.trim(),reply?.id);val rows=api.messages(s,chat.id)
                 runOnUiThread{messages=rows;replyTarget=null;busy=false;status=""}}
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال پیام ناموفق بود"}}
         }
@@ -310,6 +321,16 @@ class MainActivity:ComponentActivity(){
         worker.execute{try{api.addGroupMember(s,chat.id,username);val rows=api.groupMembers(s,chat.id);runOnUiThread{groupMemberItems=rows;status="عضو به گروه اضافه شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"افزودن عضو ناموفق بود"}}}
     }
 
+    private fun unblockCurrentPeer(){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="direct")return
+        worker.execute{try{
+            val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}?:error("عضو گفتگو پیدا نشد.")
+            api.unblockUser(s,peer)
+            val rows=api.messages(s,chat.id)
+            runOnUiThread{messages=rows;activePeerBlocked=false;status="مسدودی برداشته شد."}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"رفع مسدودی ناموفق بود"}}}
+    }
     private fun blockCurrentPeer(){
         val s=session?:return;val chat=active?:return
         if(chat.type!="direct")return
@@ -920,7 +941,7 @@ private fun ChatView(
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
-    groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit
+    peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit
 ){
     var draft by remember{mutableStateOf("")}
     var chatMenu by remember{mutableStateOf(false)}
@@ -961,7 +982,8 @@ private fun ChatView(
                         DropdownMenuItem(text={Text("افزودن عضو")},onClick={chatMenu=false;memberDialog=true})
                     }else{
                         DropdownMenuItem(text={Text("گزارش کاربر")},onClick={chatMenu=false;reportDialog=true})
-                        DropdownMenuItem(text={Text("مسدود کردن کاربر")},onClick={chatMenu=false;onBlockPeer()})
+                        if(peerBlocked)DropdownMenuItem(text={Text("رفع مسدودی")},onClick={chatMenu=false;onUnblockPeer()})
+                        else DropdownMenuItem(text={Text("مسدود کردن کاربر")},onClick={chatMenu=false;onBlockPeer()})
                     }
                 }
             }
