@@ -1,11 +1,19 @@
 package com.iopo.chat
 
 import android.Manifest
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +33,8 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +72,11 @@ class MainActivity:ComponentActivity(){
     private var chats by mutableStateOf<List<IopoChat>>(emptyList())
     private var active by mutableStateOf<IopoChat?>(null)
     private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
+    private var appSettings by mutableStateOf(IopoSettings())
+    private var settingsScreen by mutableStateOf(false)
+    private var notificationsScreen by mutableStateOf(false)
+    private var notificationItems by mutableStateOf<List<IopoNotification>>(emptyList())
+    private var pendingLocationPermission=false
 
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
@@ -70,8 +85,9 @@ class MainActivity:ComponentActivity(){
         if(session!=null) refreshSession()
         handleIntent(intent)
         setContent{
-            MaterialTheme{
-                Surface(Modifier.fillMaxSize(),color=Color(0xFFF8F7FA)){
+            val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
+            MaterialTheme(colorScheme=scheme){
+                Surface(Modifier.fillMaxSize(),color=if(appSettings.darkMode)Color(0xFF17131F) else Color(0xFFF8F7FA)){
                     when{
                         callScreen && callManager!=null -> CallView(
                             callManager!!,activeCallType=="video",callStatus,micEnabled,cameraEnabled,
@@ -82,9 +98,13 @@ class MainActivity:ComponentActivity(){
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
+                        settingsScreen -> SettingsView(appSettings,status,busy,::updateSettings,{settingsScreen=false})
+                        notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
-                            {stopRealtime();active=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall)
-                        else -> ChatsView(chats,status,busy,::openChat,::newGroup,::newDirect,::logout)
+                            {stopRealtime();active=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
+                            ::pickAttachment,::shareLocation,::openAttachment)
+                        else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
+                            {settingsScreen=true},{loadNotifications()},{::logout})
                     }
                     incomingCall?.let { invite ->
                         AlertDialog(
@@ -134,7 +154,9 @@ class MainActivity:ComponentActivity(){
             try{
                 val ok=api.hasProfile(s)
                 val list=if(ok)api.chats(s)else emptyList()
-                runOnUiThread{profileOk=ok;chats=list;busy=false;if(ok)startRealtime(null);if(!ok)status="پروفایلت را تکمیل کن."}
+                val prefs=if(ok)api.getSettings(s)else IopoSettings()
+                val notices=if(ok)api.notifications(s)else emptyList()
+                runOnUiThread{profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;busy=false;if(ok)startRealtime(null);if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خطا در دریافت اطلاعات"}}
         }
     }
@@ -233,6 +255,120 @@ class MainActivity:ComponentActivity(){
         }
     }
 
+
+    private fun updateSettings(next:IopoSettings){
+        val s=session?:return
+        appSettings=next
+        busy=true
+        worker.execute{
+            try{api.saveSettings(s,next);runOnUiThread{busy=false;status="تنظیمات ذخیره شد."}}
+            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره تنظیمات ناموفق بود"}}
+        }
+    }
+
+    private fun loadNotifications(){
+        val s=session?:return
+        worker.execute{
+            try{val list=api.notifications(s);runOnUiThread{notificationItems=list;notificationsScreen=true}}
+            catch(e:Exception){runOnUiThread{status=e.message?:"دریافت اعلان‌ها ناموفق بود"}}
+        }
+    }
+
+    private fun openNotification(n:IopoNotification){
+        val s=session?:return
+        worker.execute{
+            try{
+                api.markNotificationRead(s,n.id)
+                val latest=api.notifications(s)
+                val refreshed=api.chats(s)
+                runOnUiThread{
+                    notificationItems=latest;chats=refreshed;notificationsScreen=false
+                    n.chatId?.let{id->chats.firstOrNull{it.id==id}?.let{openChat(it)}}
+                }
+            }catch(e:Exception){runOnUiThread{status=e.message?:"بازکردن اعلان ناموفق بود"}}
+        }
+    }
+
+    private fun pickAttachment(){
+        // The document picker is launched by the chat composable.
+    }
+
+    private fun uploadPickedAttachment(uri:Uri){
+        val s=session?:return
+        val chat=active?:return
+        worker.execute{
+            try{
+                val mime=contentResolver.getType(uri)?: "application/octet-stream"
+                val name=contentResolver.query(uri,null,null,null,null)?.use{cur->
+                    val ix=cur.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if(ix>=0 && cur.moveToFirst())cur.getString(ix) else "file"
+                }?: "file"
+                val bytes=contentResolver.openInputStream(uri)?.use{it.readBytes()}?:error("خواندن فایل ممکن نشد.")
+                api.sendAttachment(s,chat.id,name,mime,bytes)
+                val rows=api.messages(s,chat.id)
+                runOnUiThread{if(active?.id==chat.id)messages=rows;status="فایل ارسال شد."}
+            }catch(e:Exception){runOnUiThread{status=e.message?:"ارسال فایل ناموفق بود"}}
+        }
+    }
+
+    private fun openAttachment(item:IopoMessage){
+        val s=session?:return
+        val path=item.attachmentPath?:return
+        worker.execute{
+            try{
+                val url=api.signedAttachmentUrl(s,path)
+                runOnUiThread{
+                    val intent=Intent(Intent.ACTION_VIEW,Uri.parse(url))
+                    try{startActivity(Intent.createChooser(intent,"بازکردن فایل"))}
+                    catch(_:Exception){status="برنامه‌ای برای بازکردن این فایل پیدا نشد."}
+                }
+            }catch(e:Exception){runOnUiThread{status=e.message?:"بازکردن فایل ناموفق بود"}}
+        }
+    }
+
+    private fun shareLocation(){
+        val fine=ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
+        val coarse=ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED
+        if(!fine&&!coarse){
+            pendingLocationPermission=true
+            ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),743)
+            return
+        }
+        fetchAndShareLocation()
+    }
+
+    private fun fetchAndShareLocation(){
+        val manager=getSystemService(LOCATION_SERVICE) as LocationManager
+        val providers=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER,LocationManager.PASSIVE_PROVIDER)
+        val loc=providers.mapNotNull{provider->
+            try{if(manager.isProviderEnabled(provider))manager.getLastKnownLocation(provider)else null}catch(_:SecurityException){null}catch(_:Exception){null}
+        }.maxByOrNull{it.time}
+        if(loc!=null){sendLocationToChat(loc);return}
+        try{
+            val provider=if(manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))LocationManager.NETWORK_PROVIDER else LocationManager.GPS_PROVIDER
+            manager.requestSingleUpdate(provider,object:LocationListener{
+                override fun onLocationChanged(location:Location){sendLocationToChat(location)}
+                @Deprecated("Deprecated in Android")
+                override fun onStatusChanged(provider:String?,status:Int,extras:android.os.Bundle?){}
+                override fun onProviderEnabled(provider:String){}
+                override fun onProviderDisabled(provider:String){}
+            },Looper.getMainLooper())
+            status="در حال دریافت موقعیت…"
+        }catch(e:Exception){status="موقعیت در دسترس نیست؛ مکان‌یابی را روشن کن."}
+    }
+
+    private fun sendLocationToChat(location:Location){
+        val s=session?:return
+        val chat=active?:return
+        worker.execute{
+            try{
+                api.sendLocation(s,chat.id,location.latitude,location.longitude,location.accuracy)
+                val rows=api.messages(s,chat.id)
+                runOnUiThread{if(active?.id==chat.id)messages=rows;status="موقعیت برای این گفتگو فرستاده شد."}
+            }catch(e:Exception){runOnUiThread{status=e.message?:"ارسال موقعیت ناموفق بود"}}
+        }
+    }
+
     private fun startAudioCall(){ requestCallPermissions(false,false) }
     private fun startVideoCall(){ requestCallPermissions(true,false) }
 
@@ -251,6 +387,11 @@ class MainActivity:ComponentActivity(){
 
     override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        if(requestCode==743){
+            if(grantResults.any{it==PackageManager.PERMISSION_GRANTED})fetchAndShareLocation()
+            else status="برای ارسال موقعیت باید اجازهٔ مکان بدهی."
+            pendingLocationPermission=false
+        }
         if(requestCode==742){
             if(grantResults.isNotEmpty() && grantResults.all{it==PackageManager.PERMISSION_GRANTED}){
                 if(pendingPermissionIncoming) acceptIncomingCallNow() else beginOutgoingCall(pendingPermissionVideo)
@@ -327,7 +468,10 @@ class MainActivity:ComponentActivity(){
         val payload=row.optJSONObject("payload")?:JSONObject()
         when(type){
             "offer"->{
-                if(activeCallId==null && incomingCall==null) incomingCall=row
+                if(!appSettings.allowCalls){
+                    val s=session
+                    if(s!=null)worker.execute{try{api.sendCallSignal(s,callId,row.optString("chat_id"),row.optString("sender_id"),"reject")}catch(_:Exception){}}
+                }else if(activeCallId==null && incomingCall==null) incomingCall=row
                 else{
                     val s=session
                     val chatId=row.optString("chat_id")
