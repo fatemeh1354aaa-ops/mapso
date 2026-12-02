@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Send
@@ -81,7 +83,7 @@ class MainActivity:ComponentActivity(){
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
-                            {stopRealtime();active=null;status=""},::sendMessage,::startAudioCall,::startVideoCall)
+                            {stopRealtime();active=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall)
                         else -> ChatsView(chats,status,busy,::openChat,::newGroup,::logout)
                     }
                     incomingCall?.let { invite ->
