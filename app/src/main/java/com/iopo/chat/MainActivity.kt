@@ -501,6 +501,8 @@ class MainActivity:ComponentActivity(){
     private fun uploadPickedAttachment(uri:Uri){
         val s=session?:return
         val chat=active?:return
+        busy=true
+        status="در حال آماده‌سازی و ارسال فایل…"
         worker.execute{
             try{
                 val mime=contentResolver.getType(uri)?: "application/octet-stream"
@@ -523,8 +525,8 @@ class MainActivity:ComponentActivity(){
                 }
                 api.sendAttachment(s,chat.id,name,mime,output.toByteArray())
                 val rows=api.messages(s,chat.id)
-                runOnUiThread{if(active?.id==chat.id)messages=rows;status="فایل ارسال شد."}
-            }catch(e:Exception){runOnUiThread{status=e.message?:"ارسال فایل ناموفق بود"}}
+                runOnUiThread{if(active?.id==chat.id)messages=rows;busy=false;status="فایل ارسال شد."}
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال فایل ناموفق بود"}}
         }
     }
 
