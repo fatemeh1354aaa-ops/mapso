@@ -237,7 +237,13 @@ class MainActivity:ComponentActivity(){
                 val notices=if(ok)api.notifications(s)else emptyList()
                 val phone=if(ok)api.privatePhone(s)else ""
                 runOnUiThread{profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
-            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خطا در دریافت اطلاعات"}}
+            }catch(e:Exception){
+                val message=e.message?:"خطا در دریافت اطلاعات"
+                if(message.contains("قبلاً از حساب خارج شده است")){
+                    store.clear()
+                    runOnUiThread{session=null;profileOk=false;busy=false;status=message}
+                }else runOnUiThread{busy=false;status=message}
+            }
         }
     }
 
@@ -932,6 +938,7 @@ class MainActivity:ComponentActivity(){
 
     private fun logout(){
         lifecycleHandler.removeCallbacks(heartbeatRunnable)
+        session?.let{old->worker.execute{try{api.setPresence(old,false);api.logoutDevice(old,localDeviceId)}catch(_:Exception){}}}
         menuScreen=false
         stopRealtime()
         endCall(false)
@@ -941,6 +948,7 @@ class MainActivity:ComponentActivity(){
 
     override fun onStop(){
         lifecycleHandler.removeCallbacks(heartbeatRunnable)
+        session?.let{old->worker.execute{try{api.setPresence(old,false)}catch(_:Exception){}}}
         if(appSettings.batterySaver) stopRealtime()
         super.onStop()
     }
@@ -1610,7 +1618,7 @@ private fun SettingsView(
                                 Text("آخرین فعالیت: "+device.lastSeenAt.take(19).replace("T"," "),fontSize=11.sp,color=Color.Gray)
                                 if(device.deviceId!=currentDeviceId && !device.isPrimary){
                                     if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId)},enabled=!busy){Text("خارج کردن این دستگاه")}
-                                    else Text("امکان خارج‌کردن پس از ۱۰ روز از ورود این دستگاه فعال می‌شود.",fontSize=11.sp,color=Color.Gray)
+                                    else Text("این دستگاه پس از گذشت ۱۰ روز از زمان ورود خودش می‌تواند دستگاه‌های دیگر را خارج کند.",fontSize=11.sp,color=Color.Gray)
                                 }
                             }
                         }
