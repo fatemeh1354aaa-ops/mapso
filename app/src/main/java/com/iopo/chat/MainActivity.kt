@@ -199,7 +199,8 @@ class MainActivity:ComponentActivity(){
                 }
             },
             { signal -> runOnUiThread{handleCallSignal(signal)} },
-            { line -> runOnUiThread{if(!callScreen)status=line else callStatus=line} }
+            { line -> runOnUiThread{if(!callScreen)status=line else callStatus=line} },
+            { refreshNotifications() }
         ).also{it.connect()}
     }
 
@@ -263,6 +264,15 @@ class MainActivity:ComponentActivity(){
         worker.execute{
             try{api.saveSettings(s,next);runOnUiThread{busy=false;status="تنظیمات ذخیره شد."}}
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره تنظیمات ناموفق بود"}}
+        }
+    }
+
+
+    private fun refreshNotifications(){
+        val s=session?:return
+        worker.execute{
+            try{val latest=api.notifications(s);runOnUiThread{notificationItems=latest}}
+            catch(_:Exception){}
         }
     }
 
