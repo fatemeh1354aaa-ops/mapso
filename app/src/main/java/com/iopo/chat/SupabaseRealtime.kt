@@ -78,6 +78,8 @@ class SupabaseRealtime(
                 .put("table", "call_signals").put("filter", "recipient_id=eq.${session.userId}"))
             changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
                 .put("table", "notifications").put("filter", "user_id=eq.${session.userId}"))
+            changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
+                .put("table", "message_reads"))
             val config = JSONObject()
                 .put("broadcast", JSONObject().put("ack", false).put("self", false))
                 .put("presence", JSONObject().put("enabled", false))
@@ -116,7 +118,7 @@ class SupabaseRealtime(
                     "postgres_changes" -> {
                         val data = payload.optJSONObject("data") ?: return
                         when (data.optString("table")) {
-                            "messages" -> onMessagesChanged()
+                            "messages", "message_reads" -> onMessagesChanged()
                             "call_signals" -> data.optJSONObject("record")?.let(onCallSignal)
                             "notifications" -> onNotificationsChanged()
                         }
