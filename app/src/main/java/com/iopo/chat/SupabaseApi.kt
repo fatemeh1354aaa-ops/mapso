@@ -176,7 +176,7 @@ class SupabaseApi {
         val result=JSONObject(storageRequest("POST","object/sign/chat-media/${encodedPath(path)}",s,body,"application/json"))
         val signed=result.optString("signedURL")
         if(signed.startsWith("http"))return signed
-        return base+if(signed.startsWith("/"))signed else "/$signed"
+        return base+if(signed.startsWith("/object/"))"/storage/v1$signed" else if(signed.startsWith("/"))signed else "/storage/v1/$signed"
     }
 
     fun sendLocation(s:IopoSession,chatId:String,lat:Double,lon:Double,accuracy:Float?){
