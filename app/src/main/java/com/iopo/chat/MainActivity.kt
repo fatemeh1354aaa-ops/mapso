@@ -469,13 +469,15 @@ private fun ChatsView(
 @Composable
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,
-    onBack:()->Unit,onSend:(String)->Unit
+    onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit
 ){
     var draft by remember{mutableStateOf("")}
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
-            Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)
+            Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp,modifier=Modifier.weight(1f))
+            IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی",tint=Color.White)}
+            IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری",tint=Color.White)}
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
             items(items){item->
@@ -492,6 +494,61 @@ private fun ChatView(
             OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
             IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
                 Icon(Icons.Default.Send,"ارسال",tint=Purple)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun CallView(
+    manager:WebRtcCallManager,video:Boolean,status:String,micEnabled:Boolean,cameraEnabled:Boolean,
+    onToggleMic:()->Unit,onToggleCamera:()->Unit,onEnd:()->Unit
+){
+    Column(Modifier.fillMaxSize().background(Color(0xFF17131F))){
+        Box(Modifier.weight(1f).fillMaxWidth()){
+            if(video){
+                AndroidView(
+                    factory={context->
+                        SurfaceViewRenderer(context).apply{
+                            init(manager.eglBase.eglBaseContext,null)
+                            setEnableHardwareScaler(true)
+                            manager.attachRemoteRenderer(this)
+                        }
+                    },
+                    modifier=Modifier.fillMaxSize()
+                )
+                AndroidView(
+                    factory={context->
+                        SurfaceViewRenderer(context).apply{
+                            init(manager.eglBase.eglBaseContext,null)
+                            setEnableHardwareScaler(true)
+                            setMirror(true)
+                            manager.attachLocalRenderer(this)
+                        }
+                    },
+                    modifier=Modifier.align(Alignment.TopEnd).padding(12.dp).size(width=112.dp,height=158.dp)
+                )
+            }else{
+                Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
+                    Text("IOPO",color=Color.White,fontSize=34.sp,fontWeight=FontWeight.Bold)
+                    Text("تماس صوتی",color=Color.White.copy(alpha=.8f),fontSize=18.sp)
+                }
+            }
+            Text(status,color=Color.White,modifier=Modifier.align(Alignment.BottomCenter).padding(18.dp))
+        }
+        Row(Modifier.fillMaxWidth().background(Color(0xFF241D30)).padding(18.dp),
+            horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
+            Button(onClick=onToggleMic,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){
+                Text(if(micEnabled)"قطع میکروفون" else "روشن‌کردن میکروفون")
+            }
+            if(video){
+                Button(onClick=onToggleCamera,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){
+                    Text(if(cameraEnabled)"خاموش‌کردن دوربین" else "روشن‌کردن دوربین")
+                }
+            }
+            Button(onClick=onEnd,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828))){
+                Text("پایان تماس")
             }
         }
     }
