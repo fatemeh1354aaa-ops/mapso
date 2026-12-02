@@ -655,7 +655,7 @@ class MainActivity:ComponentActivity(){
     private fun autoDownloadAttachments(rows:List<IopoMessage>,s:IopoSession){
         if(!appSettings.autoDownload)return
         val prefs=getSharedPreferences("iopo_downloads",MODE_PRIVATE)
-        rows.filter{it.attachmentPath!=null && !it.deleted}.forEach{item->
+        rows.filter{it.attachmentPath!=null && !it.deleted && it.senderId!=s.userId}.forEach{item->
             val path=item.attachmentPath?:return@forEach
             if(prefs.getBoolean(path,false))return@forEach
             try{
@@ -1278,7 +1278,12 @@ private fun ChatView(
             }else{
                 Column(Modifier.weight(1f)){
                     Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp)
-                    if(chat.type=="direct")Text(presence?.let{if(it.online)"آنلاین" else it.lastSeenAt?.let{stamp->try{"آخرین بازدید: "+java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(java.time.Instant.parse(stamp).toEpochMilli()))}catch(_:Exception){"آخرین بازدید نامشخص"}}}?: "در حال بررسی وضعیت…",color=Color.White.copy(alpha=.82f),fontSize=10.sp)
+                    if(chat.type=="direct")Text(when{
+                        presence==null -> "در حال بررسی وضعیت…"
+                        presence.online -> "آنلاین"
+                        presence.lastSeenAt==null -> "آفلاین"
+                        else -> try{"آخرین بازدید: "+java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(java.time.Instant.parse(presence.lastSeenAt).toEpochMilli()))}catch(_:Exception){"آفلاین"}
+                    },color=Color.White.copy(alpha=.82f),fontSize=10.sp)
                 }
                 IconButton(onClick={searchQuery=" "}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
             }
@@ -1331,7 +1336,7 @@ private fun ChatView(
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
-                            if(item.senderId==myId)Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
+                            if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
                         }
                     }
                     var menuExpanded by remember(item.id){mutableStateOf(false)}
