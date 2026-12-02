@@ -924,6 +924,8 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun logout(){
+        lifecycleHandler.removeCallbacks(heartbeatRunnable)
+        session?.let{old->worker.execute{try{api.setPresence(old,false)}catch(_:Exception){}}}
         menuScreen=false
         stopRealtime()
         endCall(false)
@@ -932,18 +934,31 @@ class MainActivity:ComponentActivity(){
     }
 
     override fun onStop(){
+        lifecycleHandler.removeCallbacks(heartbeatRunnable)
+        session?.let{old->worker.execute{try{api.setPresence(old,false)}catch(_:Exception){}}}
         if(appSettings.batterySaver) stopRealtime()
         super.onStop()
     }
 
     override fun onStart(){
         super.onStart()
-        if(appSettings.batterySaver && session!=null && profileOk && !isFinishing && !callScreen){
-            startRealtime(active?.id)
+        if(session!=null && profileOk && !isFinishing){
+            worker.execute{
+                try{
+                    val current=session?:return@execute
+                    val allowed=api.touchDevice(current,localDeviceId)
+                    if(!allowed)runOnUiThread{status="این دستگاه از نشست‌های فعال خارج شده است.";logout()}
+                    else{
+                        api.setPresence(current,true)
+                        runOnUiThread{startPresenceHeartbeat()}
+                    }
+                }catch(_:Exception){}
+            }
+            if(appSettings.batterySaver && !callScreen)startRealtime(active?.id)
         }
     }
 
-    override fun onDestroy(){stopRealtime();endCall(false);worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){lifecycleHandler.removeCallbacks(heartbeatRunnable);stopRealtime();endCall(false);worker.shutdown();super.onDestroy()}
 }
 
 @Composable
