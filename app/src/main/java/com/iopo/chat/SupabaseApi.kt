@@ -9,6 +9,7 @@ import java.net.URLEncoder
 
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?)
 data class IopoChat(val id:String,val title:String,val type:String)
+data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String)
 data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false)
 data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false)
 data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
@@ -329,6 +330,21 @@ class SupabaseApi {
         if(target==s.userId)error("خودت از قبل عضو این گفتگو هستی.")
         call("POST","/rest/v1/chat_members",s.accessToken,
             JSONObject().put("chat_id",chatId).put("user_id",target).put("role","member"),"return=minimal")
+    }
+
+    fun groupMembers(s:IopoSession,chatId:String):List<IopoGroupMember>{
+        val chat=URLEncoder.encode("eq.$chatId","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/chat_members?select=user_id,role&chat_id=$chat",s.accessToken))
+        val members=mutableListOf<IopoGroupMember>()
+        for(i in 0 until rows.length()){
+            val member=rows.getJSONObject(i)
+            val uid=member.getString("user_id")
+            val id=URLEncoder.encode("eq.$uid","UTF-8")
+            val profiles=JSONArray(call("GET","/rest/v1/profiles?select=username,display_name&id=$id&limit=1",s.accessToken))
+            val profile=profiles.optJSONObject(0)
+            members.add(IopoGroupMember(uid,profile?.optString("username").orEmpty(),profile?.optString("display_name").orEmpty(),member.optString("role","member")))
+        }
+        return members
     }
 
     fun removeGroupMember(s:IopoSession,chatId:String,userId:String){
