@@ -1090,7 +1090,7 @@ private fun ChatView(
                                     TextButton(onClick={onSetGroupMemberRole(member.userId,if(member.role=="admin")"member" else "admin")}){
                                         Text(if(member.role=="admin")"برداشتن مدیریت" else "مدیر کردن")
                                     }
-                                    TextButton(onClick={onRemoveGroupMember(member.userId)){Text("حذف")}
+                                    TextButton(onClick={onRemoveGroupMember(member.userId)}){Text("حذف")}
                                 }
                             }
                         }
