@@ -1133,23 +1133,112 @@ private fun SettingsView(
     settings:IopoSettings,status:String,busy:Boolean,
     onSave:(IopoSettings)->Unit,onBack:()->Unit
 ){
+    var page by remember{mutableStateOf("")}
+    var batterySave by remember{mutableStateOf(false)}
+    var chatFolders by remember{mutableStateOf(true)}
+    var autoDownload by remember{mutableStateOf(false)}
+    var wallpaper by remember{mutableStateOf("پیش‌فرض بنفش")}
+    val entries=listOf(
+        Triple("👤","عکس پروفایل، نام و شماره","مدیریت اطلاعات حساب"),
+        Triple("📱","تغییر شماره تلفن","به‌روزرسانی شماره"),
+        Triple("🔐","تأیید دومرحله‌ای","امنیت بیشتر برای حساب"),
+        Triple("🎨","ظاهر برنامه","حالت روشن و تاریک"),
+        Triple("🔔","اعلان‌ها","مدیریت اعلان پیام و تماس"),
+        Triple("🔋","ذخیره باتری","کاهش فعالیت‌های پس‌زمینه"),
+        Triple("🗂️","پوشه گفتگوها","مرتب‌سازی گفتگوها"),
+        Triple("💾","داده‌ها و ذخیره‌سازی","مدیریت دانلود و فضای مصرفی"),
+        Triple("🖼️","پس‌زمینه گفتگوها","انتخاب ظاهر صفحه چت"),
+        Triple("💻","نشست‌های فعال","دستگاه‌های واردشده به حساب"),
+        Triple("✉️","تغییر ایمیل","مدیریت ایمیل ورود"),
+        Triple("🚪","خروج از حساب","پایان نشست فعلی")
+    )
     Column(Modifier.fillMaxSize()){
-        Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
-            Text("تنظیمات کلی",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().background(Purple).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick={if(page.isNotBlank())page="" else onBack()}){Text("‹ بازگشت",color=Color.White)}
+            Text(if(page.isBlank())"تنظیمات IOPO" else page,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
         }
-        Column(Modifier.fillMaxWidth().padding(18.dp)){
-            Text("حریم خصوصی و حساب",fontWeight=FontWeight.Bold,color=Purple)
-            SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
-            SettingSwitch("اجازه دریافت تماس",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
-            SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
-            SettingSwitch("اعلان تماس‌ها",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
-            Divider(Modifier.padding(vertical=12.dp))
-            Text("شماره تلفن",fontWeight=FontWeight.Bold,color=Purple)
-            Text("شماره‌ات به‌صورت پیش‌فرض خصوصی است. فقط با روشن‌کردن این گزینه اجازه می‌دهی در فهرست عمومی شماره‌ها نمایش داده شود.",fontSize=13.sp,color=Color.Gray)
-            SettingSwitch("نمایش عمومی شماره من (با اجازه خودم)",settings.phonePublic){onSave(settings.copy(phonePublic=it))}
-            StatusLine(if(busy)"در حال ذخیره تنظیمات…" else status)
+        if(page.isBlank()){
+            LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                item {
+                    Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Purple),modifier=Modifier.fillMaxWidth()){
+                        Column(Modifier.padding(18.dp)){
+                            Text("تنظیمات حساب و برنامه",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+                            Text("همه چیز را مطابق سلیقه‌ات تنظیم کن.",color=Color.White.copy(alpha=.85f),fontSize=13.sp)
+                        }
+                    }
+                }
+                items(entries){entry->
+                    Card(Modifier.fillMaxWidth().clickable{page=entry.second},shape=RoundedCornerShape(17.dp)){
+                        Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
+                            Text(entry.first,fontSize=24.sp)
+                            Spacer(Modifier.width(13.dp))
+                            Column(Modifier.weight(1f)){
+                                Text(entry.second,fontWeight=FontWeight.SemiBold)
+                                Text(entry.third,fontSize=12.sp,color=Color.Gray)
+                            }
+                            Text("›",fontSize=25.sp,color=Purple)
+                        }
+                    }
+                }
+                item{StatusLine(if(busy)"در حال ذخیره…" else status)}
+            }
+        }else{
+            when(page){
+                "عکس پروفایل، نام و شماره" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
+                    Text("اطلاعات پروفایل از بخش پروفایل من قابل ویرایش است.",color=Color.Gray)
+                    Spacer(Modifier.height(12.dp))
+                    Text("برای تغییر عکس یا نام نمایشی، از منوی اصلی وارد «پروفایل من» شو.")
+                }
+                "تغییر شماره تلفن" -> InfoSettingsPage("تغییر شماره تلفن","برای تغییر امن شماره باید شماره جدید با کد پیامکی تأیید شود. این فرایند هنوز به سرویس تأیید شماره متصل نشده است.")
+                "تأیید دومرحله‌ای" -> InfoSettingsPage("تأیید دومرحله‌ای","این قابلیت برای فعال‌شدن به پیاده‌سازی امن رمز دوم و بازیابی حساب در سرویس ورود نیاز دارد؛ فعلاً فعال نیست.")
+                "ظاهر برنامه" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
+                    Text("حالت برنامه",fontWeight=FontWeight.Bold,color=Purple)
+                    SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
+                    Text("رنگ اصلی برنامه بنفش است.",fontSize=12.sp,color=Color.Gray)
+                }
+                "اعلان‌ها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
+                    Text("مدیریت اعلان‌ها",fontWeight=FontWeight.Bold,color=Purple)
+                    SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
+                    SettingSwitch("اعلان تماس‌ها",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
+                    SettingSwitch("اجازه دریافت تماس",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
+                    Text("اعلان‌های پس‌زمینه و تماس در زمان بسته‌بودن برنامه هنوز به سرویس پوش نوتیفیکیشن نیاز دارند.",fontSize=12.sp,color=Color.Gray)
+                }
+                "ذخیره باتری" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
+                    SettingSwitch("حالت ذخیره باتری",batterySave){batterySave=it}
+                    Text("این گزینه فعلاً یک ترجیح داخل برنامه است؛ محدودسازی واقعی سرویس پس‌زمینه هنوز پیاده‌سازی نشده.",fontSize=12.sp,color=Color.Gray)
+                }
+                "پوشه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
+                    SettingSwitch("نمایش دسته‌بندی گفتگوها",chatFolders){chatFolders=it}
+                    Text("دسته‌بندی خودکار گفتگوها در نسخه بعدی اضافه می‌شود.",fontSize=12.sp,color=Color.Gray)
+                }
+                "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
+                    SettingSwitch("دانلود خودکار فایل‌ها",autoDownload){autoDownload=it}
+                    Text("فایل‌ها در حال حاضر با انتخاب خودت دانلود یا باز می‌شوند. پاک‌کردن امن حافظهٔ موقت در این نسخه در دسترس نیست.",fontSize=12.sp,color=Color.Gray)
+                }
+                "پس‌زمینه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
+                    Text("پس‌زمینه فعلی: $wallpaper",fontWeight=FontWeight.Bold)
+                    listOf("پیش‌فرض بنفش","سفید ساده","تیره").forEach{choice->
+                        Row(Modifier.fillMaxWidth().clickable{wallpaper=choice}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                            RadioButton(selected=wallpaper==choice,onClick={wallpaper=choice})
+                            Text(choice)
+                        }
+                    }
+                    Text("انتخاب فعلاً پیش‌نمایش تنظیم است و هنوز روی پس‌زمینه همه گفتگوها ذخیره نمی‌شود.",fontSize=12.sp,color=Color.Gray)
+                }
+                "نشست‌های فعال" -> InfoSettingsPage("نشست‌های فعال","این دستگاه نشست فعلی حساب توست. فهرست کامل دستگاه‌ها و امکان بستن نشست‌های دیگر هنوز از سمت سرور پیاده‌سازی نشده است.")
+                "تغییر ایمیل" -> InfoSettingsPage("تغییر ایمیل","ایمیل ورود با لینک امن Supabase استفاده می‌شود. تغییر ایمیل باید با تأیید ایمیل فعلی و ایمیل جدید انجام شود؛ این صفحه هنوز به فرایند تغییر ایمیل متصل نیست.")
+                "خروج از حساب" -> InfoSettingsPage("خروج از حساب","برای خروج از حساب از دکمهٔ خروج در منوی اصلی استفاده کن. نشست محلی این دستگاه پاک می‌شود.")
+            }
+            StatusLine(if(busy)"در حال ذخیره…" else status)
         }
+    }
+}
+
+@Composable
+private fun InfoSettingsPage(title:String,description:String){
+    Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Text(title,fontWeight=FontWeight.Bold,fontSize=18.sp,color=Purple)
+        Text(description,color=Color.Gray,fontSize=14.sp)
     }
 }
 
