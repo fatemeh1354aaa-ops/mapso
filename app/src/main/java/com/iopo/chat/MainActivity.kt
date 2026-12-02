@@ -201,11 +201,15 @@ class MainActivity:ComponentActivity(){
             s,chatId,
             {
                 val current=active?.id
-                if(current!=null){
-                    worker.execute{
-                        try{val latest=api.messages(s,current);runOnUiThread{if(active?.id==current)messages=latest}}
-                        catch(_:Exception){}
-                    }
+                worker.execute{
+                    try{
+                        val latestMessages=if(current!=null)api.messages(s,current) else null
+                        val latestNotifications=api.notifications(s)
+                        runOnUiThread{
+                            if(current!=null && active?.id==current && latestMessages!=null)messages=latestMessages
+                            notificationItems=latestNotifications
+                        }
+                    }catch(_:Exception){}
                 }
             },
             { signal -> runOnUiThread{handleCallSignal(signal)} },
