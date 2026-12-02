@@ -26,6 +26,7 @@ class SupabaseRealtime(
         .build()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private val stopped = AtomicBoolean(false)
+    private val reconnectScheduled = AtomicBoolean(false)
     @Volatile private var socket: WebSocket? = null
     @Volatile private var joined = false
     private val topic = "realtime:iopo-" + (chatId ?: "inbox") + "-" + session.userId
@@ -45,8 +46,27 @@ class SupabaseRealtime(
         socket = client.newWebSocket(request, listener)
     }
 
+    private fun scheduleReconnect() {
+        if (stopped.get() || !reconnectScheduled.compareAndSet(false, true)) return
+        joined = false
+        heartbeatTask?.cancel(false)
+        onStatus("ارتباط لحظه‌ای قطع شد؛ تلاش دوباره…")
+        try {
+            scheduler.schedule({
+                reconnectScheduled.set(false)
+                if (!stopped.get()) connect()
+            }, 3, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+            reconnectScheduled.set(false)
+        }
+    }
+
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            if (stopped.get()) {
+                webSocket.close(1000, "chat closed")
+                return
+            }
             joined = false
             val changes = JSONArray()
             if (chatId != null) {
@@ -55,8 +75,6 @@ class SupabaseRealtime(
             }
             changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
                 .put("table", "call_signals").put("filter", "recipient_id=eq.${session.userId}"))
-            changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
-                .put("table", "notifications").put("filter", "user_id=eq.${session.userId}"))
             changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
                 .put("table", "notifications").put("filter", "user_id=eq.${session.userId}"))
             val config = JSONObject()
@@ -87,9 +105,11 @@ class SupabaseRealtime(
                         val status = payload.optString("status")
                         if (status == "ok") {
                             joined = true
+                            reconnectScheduled.set(false)
                             onStatus("اتصال لحظه‌ای برقرار شد.")
                         } else {
                             onStatus("اتصال لحظه‌ای برقرار نشد.")
+                            scheduleReconnect()
                         }
                     }
                     "postgres_changes" -> {
@@ -97,14 +117,10 @@ class SupabaseRealtime(
                         when (data.optString("table")) {
                             "messages" -> onMessagesChanged()
                             "call_signals" -> data.optJSONObject("record")?.let(onCallSignal)
-                            "notifications" -> onMessagesChanged()
                             "notifications" -> onNotificationsChanged()
                         }
                     }
-                    "phx_error", "phx_close" -> {
-                        joined = false
-                        onStatus("اتصال قطع شد؛ در حال اتصال دوباره…")
-                    }
+                    "phx_error", "phx_close" -> scheduleReconnect()
                 }
             } catch (_: Exception) {
                 // Ignore malformed frames; the next valid database event can still be processed.
@@ -112,16 +128,11 @@ class SupabaseRealtime(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            joined = false
-            if (!stopped.get()) {
-                onStatus("ارتباط لحظه‌ای قطع شد؛ تلاش دوباره…")
-                scheduler.schedule({ connect() }, 3, TimeUnit.SECONDS)
-            }
+            scheduleReconnect()
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            joined = false
-            if (!stopped.get()) scheduler.schedule({ connect() }, 3, TimeUnit.SECONDS)
+            scheduleReconnect()
         }
     }
 
