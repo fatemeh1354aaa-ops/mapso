@@ -947,8 +947,12 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun logout(){
+        appVisible=false
         lifecycleHandler.removeCallbacks(heartbeatRunnable)
-        session?.let{old->worker.execute{try{api.logoutDevice(old,localDeviceId)}catch(_:Exception){}}}
+        session?.let{old->worker.execute{
+            try{api.setPresence(old,false)}catch(_:Exception){}
+            try{api.logoutDevice(old,localDeviceId)}catch(_:Exception){}
+        }}
         menuScreen=false
         stopRealtime()
         endCall(false)
