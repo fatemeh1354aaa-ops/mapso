@@ -1,14 +1,14 @@
-val iopoTurnUrl = providers.gradleProperty("IOPO_TURN_URL").orElse("").get()
-val iopoTurnUsername = providers.gradleProperty("IOPO_TURN_USERNAME").orElse("").get()
-val iopoTurnCredential = providers.gradleProperty("IOPO_TURN_CREDENTIAL").orElse("").get()
-fun quoteBuildConfig(value: String): String =
-    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val iopoTurnUrl = providers.gradleProperty("IOPO_TURN_URL").orElse("").get()
+val iopoTurnUsername = providers.gradleProperty("IOPO_TURN_USERNAME").orElse("").get()
+val iopoTurnCredential = providers.gradleProperty("IOPO_TURN_CREDENTIAL").orElse("").get()
+fun quoteBuildConfig(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
     namespace = "com.iopo.chat"
