@@ -1,11 +1,16 @@
 package com.iopo.chat
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import org.webrtc.SurfaceViewRenderer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -34,23 +39,20 @@ class MainActivity:ComponentActivity(){
     private val api=SupabaseApi()
     private lateinit var store:SecureSessionStore
     private val worker=Executors.newSingleThreadExecutor()
-    private val mainHandler=Handler(Looper.getMainLooper())
-    private var pollChatId:String?=null
-    private val pollMessages=object:Runnable{
-        override fun run(){
-            val chatId=pollChatId ?: return
-            val currentSession=session ?: return
-            worker.execute{
-                try{
-                    val latest=api.messages(currentSession,chatId)
-                    runOnUiThread{
-                        if(active?.id==chatId && messages!=latest) messages=latest
-                    }
-                }catch(_:Exception){}
-                if(pollChatId==chatId) mainHandler.postDelayed(this,4000)
-            }
-        }
-    }
+    private var realtime:SupabaseRealtime?=null
+    private var callManager:WebRtcCallManager?=null
+    private var activeCallId by mutableStateOf<String?>(null)
+    private var activePeerId by mutableStateOf<String?>(null)
+    private var activeCallChatId by mutableStateOf<String?>(null)
+    private var activeCallType by mutableStateOf("audio")
+    private var activeCallIsCaller=false
+    private var incomingCall by mutableStateOf<JSONObject?>(null)
+    private var callScreen by mutableStateOf(false)
+    private var callStatus by mutableStateOf("در حال آماده‌سازی تماس…")
+    private var micEnabled by mutableStateOf(true)
+    private var cameraEnabled by mutableStateOf(true)
+    private var pendingPermissionVideo=false
+    private val pendingIce=mutableListOf<JSONObject>()
     private var session by mutableStateOf<IopoSession?>(null)
     private var profileOk by mutableStateOf(false)
     private var busy by mutableStateOf(false)
@@ -69,12 +71,27 @@ class MainActivity:ComponentActivity(){
             MaterialTheme{
                 Surface(Modifier.fillMaxSize(),color=Color(0xFFF8F7FA)){
                     when{
+                        callScreen && callManager!=null -> CallView(
+                            callManager!!,activeCallType=="video",callStatus,micEnabled,cameraEnabled,
+                            {micEnabled=!micEnabled;callManager?.setMicrophoneEnabled(micEnabled)},
+                            {cameraEnabled=!cameraEnabled;callManager?.setCameraEnabled(cameraEnabled)},
+                            {endCall(true)}
+                        )
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
-                            {stopMessageSync();active=null;status=""},::sendMessage)
+                            {stopRealtime();active=null;status=""},::sendMessage,::startAudioCall,::startVideoCall)
                         else -> ChatsView(chats,status,busy,::openChat,::newGroup,::logout)
+                    }
+                    incomingCall?.let { invite ->
+                        AlertDialog(
+                            onDismissRequest={},
+                            title={Text("تماس ورودی")},
+                            text={Text(if(invite.optJSONObject("payload")?.optString("media_type")=="video") "تماس تصویری ورودی" else "تماس صوتی ورودی")},
+                            confirmButton={TextButton(onClick={acceptIncomingCall()}){Text("پاسخ")}},
+                            dismissButton={TextButton(onClick={rejectIncomingCall()}){Text("رد تماس")}}
+                        )
                     }
                 }
             }
@@ -143,20 +160,33 @@ class MainActivity:ComponentActivity(){
         }
     }
 
-    private fun startMessageSync(chatId:String){
-        mainHandler.removeCallbacks(pollMessages)
-        pollChatId=chatId
-        mainHandler.postDelayed(pollMessages,4000)
+    private fun startRealtime(chatId:String?){
+        stopRealtime()
+        val s=session?:return
+        realtime=SupabaseRealtime(
+            s,chatId,
+            {
+                val current=active?.id
+                if(current!=null){
+                    worker.execute{
+                        try{val latest=api.messages(s,current);runOnUiThread{if(active?.id==current)messages=latest}}
+                        catch(_:Exception){}
+                    }
+                }
+            },
+            { signal -> runOnUiThread{handleCallSignal(signal)} },
+            { line -> runOnUiThread{if(!callScreen)status=line else callStatus=line} }
+        ).also{it.connect()}
     }
 
-    private fun stopMessageSync(){
-        pollChatId=null
-        mainHandler.removeCallbacks(pollMessages)
+    private fun stopRealtime(){
+        realtime?.close()
+        realtime=null
     }
 
     private fun openChat(chat:IopoChat){
         active=chat;busy=true;messages=emptyList()
-        startMessageSync(chat.id)
+        startRealtime(chat.id)
         val s=session?:return
         worker.execute{
             try{val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;busy=false;status=""}}
@@ -187,12 +217,13 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun logout(){
-        stopMessageSync()
+        stopRealtime()
+        endCall(false)
         store.clear();session=null;profileOk=false;active=null;chats=emptyList();messages=emptyList()
         status="از حساب خارج شدی."
     }
 
-    override fun onDestroy(){stopMessageSync();worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){stopRealtime();endCall(false);worker.shutdown();super.onDestroy()}
 }
 
 @Composable
