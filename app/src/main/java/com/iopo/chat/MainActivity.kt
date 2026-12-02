@@ -189,8 +189,16 @@ class MainActivity:ComponentActivity(){
         }
         busy=true;status=""
         worker.execute{
-            try{api.saveProfile(s,name,user,phone);val list=api.chats(s)
-                runOnUiThread{profileOk=true;chats=list;busy=false;status="پروفایل ذخیره شد."}}
+            try{
+                api.saveProfile(s,name,user,phone)
+                val list=api.chats(s)
+                val prefs=api.getSettings(s)
+                val notices=api.notifications(s)
+                runOnUiThread{
+                    profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;busy=false
+                    status="پروفایل ذخیره شد.";startRealtime(null)
+                }
+            }
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره پروفایل ناموفق بود"}}
         }
     }
