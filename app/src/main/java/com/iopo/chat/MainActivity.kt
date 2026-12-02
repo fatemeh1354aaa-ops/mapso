@@ -1582,7 +1582,7 @@ private fun SettingsView(
                                 Text(if(device.isPrimary)"دستگاه اصلی · محافظت‌شده" else if(device.deviceId==currentDeviceId)"این دستگاه" else "دستگاه دیگر",fontSize=12.sp,color=Purple)
                                 Text("آخرین فعالیت: "+device.lastSeenAt.take(19).replace("T"," "),fontSize=11.sp,color=Color.Gray)
                                 if(device.deviceId!=currentDeviceId && !device.isPrimary){
-                                    if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId),enabled=!busy}){Text("خارج کردن این دستگاه")}
+                                    if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId)},enabled=!busy}){Text("خارج کردن این دستگاه")}
                                     else Text("امکان خارج‌کردن پس از ۱۰ روز از ورود این دستگاه فعال می‌شود.",fontSize=11.sp,color=Color.Gray)
                                 }
                             }
