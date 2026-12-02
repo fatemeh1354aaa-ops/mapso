@@ -1222,7 +1222,7 @@ private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=
 }
 @Composable
 private fun ChatView(
-    chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,
+    chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,presence:IopoPresence?,
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
@@ -1256,7 +1256,10 @@ private fun ChatView(
                 OutlinedTextField(searchQuery,{searchQuery=it},Modifier.weight(1f),singleLine=true,placeholder={Text("جست‌وجو در پیام‌ها")})
                 TextButton(onClick={searchQuery=""}){Text("بستن",color=Color.White)}
             }else{
-                Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp,modifier=Modifier.weight(1f))
+                Column(Modifier.weight(1f)){
+                    Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                    if(chat.type=="direct")Text(presence?.let{if(it.online)"آنلاین" else it.lastSeenAt?.let{stamp->try{"آخرین بازدید: "+java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(java.time.Instant.parse(stamp).toEpochMilli()))}catch(_:Exception){"آخرین بازدید نامشخص"}}}?: "در حال بررسی وضعیت…",color=Color.White.copy(alpha=.82f),fontSize=10.sp)
+                }
                 IconButton(onClick={searchQuery=" "}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
             }
             if(chat.type=="direct"){
@@ -1306,6 +1309,7 @@ private fun ChatView(
                                 else -> {
                                     Text(item.body)
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
+                                    if(item.senderId==myId)Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
                                 }
                             }
                         }
