@@ -600,7 +600,7 @@ class MainActivity:ComponentActivity(){
                     .setMimeType(item.mimeType?: "application/octet-stream")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"IOPO/$name")
-                    .setAllowedOverMetered(false).setAllowedOverRoaming(false)
+                    .setAllowedOverMetered(true).setAllowedOverRoaming(false)
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
                 prefs.edit().putBoolean(path,true).apply()
             }catch(_:Exception){}
@@ -1488,7 +1488,7 @@ private fun SettingsView(
                 }
                 "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     SettingSwitch("دانلود خودکار فایل‌ها فقط با وای‌فای",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
-                    Text("فایل‌های گفتگو هنگام بازکردن گفتگو و فقط روی شبکه غیررومینگ و غیرموبایل دانلود می‌شوند. دانلود دستی همیشه در دسترس است.",fontSize=12.sp,color=Color.Gray)
+                    Text("فایل‌های گفتگو هنگام بازکردن گفتگو با وای‌فای یا اینترنت همراه دانلود می‌شوند؛ دانلود هنگام رومینگ غیرفعال است. مراقب مصرف بسته اینترنتت باش.",fontSize=12.sp,color=Color.Gray)
                     val cacheBytes=(context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()} + (context.externalCacheDir?.walkTopDown()?.filter{it.isFile}?.sumOf{it.length()}?:0L))
                     Text("حافظه موقت برنامه: "+android.text.format.Formatter.formatShortFileSize(context,cacheBytes),fontWeight=FontWeight.SemiBold)
                     OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Text("پاک‌کردن حافظه موقت")}
