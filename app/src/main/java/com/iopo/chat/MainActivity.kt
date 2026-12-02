@@ -818,6 +818,18 @@ class MainActivity:ComponentActivity(){
         status="از حساب خارج شدی."
     }
 
+    override fun onStop(){
+        if(appSettings.batterySaver) stopRealtime()
+        super.onStop()
+    }
+
+    override fun onStart(){
+        super.onStart()
+        if(appSettings.batterySaver && session!=null && profileOk && !isFinishing && !callScreen){
+            startRealtime(active?.id)
+        }
+    }
+
     override fun onDestroy(){stopRealtime();endCall(false);worker.shutdown();super.onDestroy()}
 }
 
@@ -1155,7 +1167,15 @@ private fun ChatView(
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
             items(visibleItems,key={it.id}){item->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
-                    Surface(color=if(item.senderId==myId)Pale else MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(14.dp)){
+                    Surface(
+                        color=when(wallpaper){
+                            "dark" -> if(item.senderId==myId) Color(0xFF49375D) else Color(0xFF2B2632)
+                            "white" -> if(item.senderId==myId) Color(0xFFEDE4FA) else Color.White
+                            else -> if(item.senderId==myId) Pale else MaterialTheme.colorScheme.surface
+                        },
+                        contentColor=if(wallpaper=="dark") Color.White else MaterialTheme.colorScheme.onSurface,
+                        shape=RoundedCornerShape(14.dp)
+                    ){
                         Column(Modifier.widthIn(max=300.dp).padding(10.dp)){
                             if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=Purple)
                             when{
@@ -1407,7 +1427,7 @@ private fun SettingsView(
                 }
                 "ذخیره باتری" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     SettingSwitch("حالت ذخیره باتری",settings.batterySaver){onSave(settings.copy(batterySaver=it))}
-                    Text("ترجیح ذخیره می‌شود؛ محدودسازی واقعی سرویس پس‌زمینه هنوز فعال نیست.",fontSize=12.sp,color=Color.Gray)
+                    Text("وقتی این گزینه روشن باشد، اتصال لحظه‌ای هنگام خارج‌شدن از برنامه متوقف می‌شود و با برگشتن به برنامه دوباره وصل می‌شود. تماس فعال را قطع نمی‌کند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "پوشه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     SettingSwitch("نمایش دسته‌بندی گفتگوها",settings.chatFoldersEnabled){onSave(settings.copy(chatFoldersEnabled=it))}
