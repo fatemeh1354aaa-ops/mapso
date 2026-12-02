@@ -34,7 +34,7 @@ class SecureSessionStore(context:Context){
             val p=v.split(":",limit=2);val c=Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,Base64.decode(p[0],Base64.NO_WRAP)))
             val j=JSONObject(String(c.doFinal(Base64.decode(p[1],Base64.NO_WRAP))))
-            IopoSession(j.getString("a"),j.getString("r"),j.getString("u"),j.optString("e").ifBlank{null})
+            IopoSession(j.getString("a"),j.getString("r"),j.getString("u"),j.optString("e").takeIf{it.isNotBlank()})
         }catch(_:Exception){clear();null}
     }
     fun clear(){prefs.edit().remove("value").apply()}
