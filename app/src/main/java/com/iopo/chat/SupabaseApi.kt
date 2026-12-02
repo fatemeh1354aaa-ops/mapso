@@ -337,6 +337,12 @@ class SupabaseApi {
         call("DELETE","/rest/v1/chat_members?chat_id=$chat&user_id=$user",s.accessToken)
     }
 
+    fun isBlocked(s:IopoSession,targetId:String):Boolean{
+        val owner=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        val target=URLEncoder.encode("eq.$targetId","UTF-8")
+        return JSONArray(call("GET","/rest/v1/user_blocks?select=blocked_id&blocker_id=$owner&blocked_id=$target&limit=1",s.accessToken)).length()>0
+    }
+
     fun blockUser(s:IopoSession,targetId:String){
         call("POST","/rest/v1/user_blocks",s.accessToken,
             JSONObject().put("blocker_id",s.userId).put("blocked_id",targetId),"resolution=ignore-duplicates,return=minimal")
