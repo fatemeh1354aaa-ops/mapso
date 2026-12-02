@@ -805,7 +805,7 @@ class MainActivity:ComponentActivity(){
         ActivityCompat.requestPermissions(this,missing.toTypedArray(),742)
     }
 
-    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<String>,grantResults:IntArray){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
         if(requestCode==743){
             if(grantResults.any{it==PackageManager.PERMISSION_GRANTED})fetchAndShareLocation()
@@ -1717,6 +1717,8 @@ private fun SettingsView(
             StatusLine(if(busy)"در حال ذخیره…" else localStatus.ifBlank{status})
         }
     }
+
+}
 
 @Composable
 private fun InfoSettingsPage(title:String,description:String){
