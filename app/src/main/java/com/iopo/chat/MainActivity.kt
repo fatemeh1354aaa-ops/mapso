@@ -9,6 +9,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -357,8 +358,20 @@ class MainActivity:ComponentActivity(){
                     val ix=cur.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if(ix>=0 && cur.moveToFirst())cur.getString(ix) else "file"
                 }?: "file"
-                val bytes=contentResolver.openInputStream(uri)?.use{it.readBytes()}?:error("خواندن فایل ممکن نشد.")
-                api.sendAttachment(s,chat.id,name,mime,bytes)
+                val input=contentResolver.openInputStream(uri)?:error("خواندن فایل ممکن نشد.")
+                val output=ByteArrayOutputStream()
+                input.use{stream->
+                    val buffer=ByteArray(8192)
+                    var total=0
+                    while(true){
+                        val count=stream.read(buffer)
+                        if(count<0)break
+                        total+=count
+                        if(total>20*1024*1024)error("حداکثر حجم فایل ۲۰ مگابایت است.")
+                        output.write(buffer,0,count)
+                    }
+                }
+                api.sendAttachment(s,chat.id,name,mime,output.toByteArray())
                 val rows=api.messages(s,chat.id)
                 runOnUiThread{if(active?.id==chat.id)messages=rows;status="فایل ارسال شد."}
             }catch(e:Exception){runOnUiThread{status=e.message?:"ارسال فایل ناموفق بود"}}
