@@ -406,6 +406,30 @@ class SupabaseApi {
             JSONObject().put("blocker_id",s.userId).put("blocked_id",targetId),"resolution=ignore-duplicates,return=minimal")
     }
 
+    fun registerDevice(s:IopoSession,deviceId:String,deviceName:String):JSONObject {
+        return JSONObject(call("POST","/rest/v1/rpc/register_iopo_device",s.accessToken,JSONObject().put("p_device_id",deviceId).put("p_device_name",deviceName)))
+    }
+    fun touchDevice(s:IopoSession,deviceId:String):Boolean = call("POST","/rest/v1/rpc/touch_iopo_device",s.accessToken,JSONObject().put("p_device_id",deviceId)).trim()=="true"
+    fun deviceSessions(s:IopoSession):List<IopoDeviceSession>{
+        val uid=URLEncoder.encode("eq."+s.userId,"UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/device_sessions?select=device_id,device_name,created_at,last_seen_at,is_primary,revoked_at&user_id="+uid+"&revoked_at=is.null&order=created_at.asc",s.accessToken))
+        return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoDeviceSession(x.getString("device_id"),x.optString("device_name"),x.optString("created_at"),x.optString("last_seen_at"),x.optBoolean("is_primary"))}
+    }
+    fun revokeDevice(s:IopoSession,currentDeviceId:String,targetDeviceId:String){
+        call("POST","/rest/v1/rpc/revoke_iopo_device",s.accessToken,JSONObject().put("p_current_device",currentDeviceId).put("p_target_device",targetDeviceId))
+    }
+    fun setPresence(s:IopoSession,online:Boolean){
+        call("POST","/rest/v1/user_presence?on_conflict=user_id",s.accessToken,JSONObject().put("user_id",s.userId).put("is_online",online).put("last_seen_at",java.time.Instant.now().toString()),"resolution=merge-duplicates,return=minimal")
+    }
+    fun presence(s:IopoSession,userId:String):IopoPresence{
+        val uid=URLEncoder.encode("eq."+userId,"UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/user_presence?select=is_online,last_seen_at&user_id="+uid+"&limit=1",s.accessToken))
+        val x=rows.optJSONObject(0)?:return IopoPresence(false,null)
+        val seen=x.optString("last_seen_at").takeIf{it.isNotBlank()}
+        val online=x.optBoolean("is_online") && seen?.let{try{java.time.Instant.parse(it).isAfter(java.time.Instant.now().minusSeconds(75))}catch(_:Exception){false}}==true
+        return IopoPresence(online,seen)
+    }
+
     fun reportUser(s:IopoSession,targetId:String,reason:String,details:String){
         call("POST","/rest/v1/user_reports",s.accessToken,
             JSONObject().put("reporter_id",s.userId).put("target_user_id",targetId)
