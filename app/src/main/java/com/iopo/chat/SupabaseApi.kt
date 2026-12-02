@@ -7,7 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?)
+data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String)
 data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false)
@@ -57,13 +57,13 @@ class SupabaseApi {
         val access=values["access_token"] ?: error("لینک ورود کامل نشد. دوباره لینک ورود بگیر.")
         val refresh=values["refresh_token"] ?: error("توکن نشست دریافت نشد.")
         val user=JSONObject(call("GET","/auth/v1/user",access))
-        return IopoSession(access,refresh,user.getString("id"),user.optString("email").takeIf{it.isNotBlank()})
+        return IopoSession(access,refresh,user.getString("id"),user.optString("email").takeIf{it.isNotBlank()},!user.optString("email_confirmed_at").isNullOrBlank(),user.optString("new_email").takeIf{it.isNotBlank()})
     }
 
     fun refresh(old:IopoSession):IopoSession {
         val j=JSONObject(call("POST","/auth/v1/token?grant_type=refresh_token",body=JSONObject().put("refresh_token",old.refreshToken)))
         val u=j.getJSONObject("user")
-        return IopoSession(j.getString("access_token"),j.getString("refresh_token"),u.getString("id"),u.optString("email").takeIf{it.isNotBlank()})
+        return IopoSession(j.getString("access_token"),j.getString("refresh_token"),u.getString("id"),u.optString("email").takeIf{it.isNotBlank()},!u.optString("email_confirmed_at").isNullOrBlank(),u.optString("new_email").takeIf{it.isNotBlank()})
     }
 
     fun hasProfile(s:IopoSession):Boolean {
@@ -82,7 +82,15 @@ class SupabaseApi {
 
     fun updateEmail(s:IopoSession,email:String){
         require(email.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){ "ایمیل معتبر وارد کن." }
-        call("PUT","/auth/v1/user",s.accessToken,JSONObject().put("email",email.trim()))
+        val redirect=URLEncoder.encode("iopo://login-callback","UTF-8")
+        call("PUT","/auth/v1/user?redirect_to=$redirect",s.accessToken,JSONObject().put("email",email.trim()))
+    }
+
+    fun resendEmailVerification(s:IopoSession,email:String){
+        require(email.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){ "ایمیل معتبر وارد کن." }
+        val redirect=URLEncoder.encode("iopo://login-callback","UTF-8")
+        call("POST","/auth/v1/resend?redirect_to=$redirect",s.accessToken,
+            JSONObject().put("type","signup").put("email",email.trim()))
     }
 
     fun revokeOtherSessions(s:IopoSession){
