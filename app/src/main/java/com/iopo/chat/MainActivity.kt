@@ -123,13 +123,13 @@ class MainActivity:ComponentActivity(){
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
-                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,
+                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
-                        else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
+                        else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
                     incomingCall?.let { invite ->
@@ -551,7 +551,7 @@ class MainActivity:ComponentActivity(){
             try{
                 val url=api.signedAttachmentUrl(s,path)
                 runOnUiThread{
-                    val intent=Intent(Intent.ACTION_VIEW,Uri.parse(url))
+                    val intent=Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url),item.mimeType?: "*/*")
                     try{startActivity(Intent.createChooser(intent,"بازکردن فایل"))}
                     catch(_:Exception){status="برنامه‌ای برای بازکردن این فایل پیدا نشد."}
                 }
@@ -839,12 +839,14 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)
 
 @Composable
 private fun ChatsView(
-    chats:List<IopoChat>,status:String,busy:Boolean,unread:Int,
+    chats:List<IopoChat>,status:String,busy:Boolean,unread:Int,foldersEnabled:Boolean,
     onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,
     onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
 ){
     var title by remember{mutableStateOf("")}
     var username by remember{mutableStateOf("")}
+    var selectedFolder by remember{mutableStateOf("همه")}
+    val visibleChats=when(selectedFolder){"خصوصی"->chats.filter{it.type=="direct"};"گروه‌ها"->chats.filter{it.type=="group"};else->chats}
     Column(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
@@ -870,9 +872,19 @@ private fun ChatsView(
             Spacer(Modifier.width(8.dp))
             Button(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Text("گفتگو")}
         }
+        if(foldersEnabled){
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                listOf("همه","خصوصی","گروه‌ها").forEach{folder->
+                    TextButton(onClick={selectedFolder=folder}){
+                        Text(folder,color=if(selectedFolder==folder)Purple else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
         if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
+        else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color.Gray)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
-            items(chats){chat->
+            items(visibleChats){chat->
                 Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(chat)},
                     colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
                     Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
@@ -968,7 +980,7 @@ private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=
 }
 @Composable
 private fun ChatView(
-    chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,
+    chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
@@ -994,7 +1006,8 @@ private fun ChatView(
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     val musicPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
-    Column(Modifier.fillMaxSize()){
+    val chatBackground=when(wallpaper){"white"->Color.White;"dark"->Color(0xFF17131F);else->Color(0xFFF3ECFF)}
+    Column(Modifier.fillMaxSize().background(chatBackground)){
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
             if(searchQuery.isNotEmpty()){
