@@ -144,7 +144,7 @@ class SupabaseApi {
     fun finishCall(s:IopoSession,callId:String){
         val id=URLEncoder.encode("eq.$callId","UTF-8")
         call("PATCH","/rest/v1/calls?id=$id",s.accessToken,
-            JSONObject().put("status","ended").put("ended_at",java.time.Instant.now().toString()),
+            JSONObject().put("status","ended"),
             "return=minimal")
     }
 
