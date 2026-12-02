@@ -12,8 +12,16 @@ android {
         applicationId = "com.iopo.chat"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+
+        // Supabase publishable key is designed for client apps; RLS protects the database.
+        buildConfigField("String", "SUPABASE_URL", "\"https://dcbktdqopxxmsiwnnagx.supabase.co\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable__-dZ-kdJPhyEzTD-zbRpew_9X6Tx7JD\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 }
 
