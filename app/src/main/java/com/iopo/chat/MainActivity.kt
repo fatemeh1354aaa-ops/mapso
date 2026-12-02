@@ -1,6 +1,9 @@
 package com.iopo.chat
 
 import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -9,6 +12,7 @@ import android.provider.OpenableColumns
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,6 +20,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import org.webrtc.SurfaceViewRenderer
@@ -84,6 +90,7 @@ class MainActivity:ComponentActivity(){
         session=store.load()
         if(session!=null) refreshSession()
         handleIntent(intent)
+        createNotificationChannel()
         setContent{
             val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
             MaterialTheme(colorScheme=scheme){
@@ -117,6 +124,9 @@ class MainActivity:ComponentActivity(){
                     }
                 }
             }
+        }
+        if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.POST_NOTIFICATIONS),744)
         }
     }
 
@@ -268,11 +278,45 @@ class MainActivity:ComponentActivity(){
     }
 
 
+    private fun createNotificationChannel(){
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O){
+            val channel=NotificationChannel("iopo_messages","اعلان‌های IOPO",NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun showLocalNotification(item:IopoNotification){
+        if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
+        val title=when(item.type){
+            "incoming_call"->"تماس ورودی"
+            "new_image"->"تصویر جدید"
+            "new_video"->"ویدیوی جدید"
+            "new_audio"->"صدای جدید"
+            "new_file"->"فایل جدید"
+            "new_location"->"موقعیت مکانی جدید"
+            else->"پیام جدید"
+        }
+        val intent=Intent(this,MainActivity::class.java).apply{flags=Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP}
+        val pending=PendingIntent.getActivity(this,item.id.hashCode(),intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification=NotificationCompat.Builder(this,"iopo_messages")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title).setContentText(item.preview.ifBlank{"یک اعلان جدید داری."})
+            .setAutoCancel(true).setContentIntent(pending).build()
+        try{NotificationManagerCompat.from(this).notify(item.id.hashCode(),notification)}catch(_:SecurityException){}
+    }
+
     private fun refreshNotifications(){
         val s=session?:return
+        val known=notificationItems.map{it.id}.toSet()
         worker.execute{
-            try{val latest=api.notifications(s);runOnUiThread{notificationItems=latest}}
-            catch(_:Exception){}
+            try{
+                val latest=api.notifications(s)
+                val added=latest.filter{it.id !in known && !it.read}
+                runOnUiThread{
+                    notificationItems=latest
+                    added.forEach{showLocalNotification(it)}
+                }
+            }catch(_:Exception){}
         }
     }
 
