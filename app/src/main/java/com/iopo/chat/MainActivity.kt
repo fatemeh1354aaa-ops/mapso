@@ -274,7 +274,7 @@ class MainActivity:ComponentActivity(){
                 val notices=api.notifications(s)
                 runOnUiThread{
                     profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false
-                    status="پروفایل ذخیره شد.";startRealtime(null);startPresenceHeartbeat()
+                    status="پروفایل ذخیره شد.";startRealtime(null);startPresenceHeartbeat();startPresenceHeartbeat()
                 }
             }
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره پروفایل ناموفق بود"}}
