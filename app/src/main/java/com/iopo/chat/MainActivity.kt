@@ -119,7 +119,7 @@ class MainActivity:ComponentActivity(){
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,{settingsScreen=false},{openProfile()},{logout()})
+                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
