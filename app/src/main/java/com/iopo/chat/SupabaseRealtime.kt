@@ -10,6 +10,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.atomic.AtomicBoolean
 
 class SupabaseRealtime(
@@ -26,9 +27,10 @@ class SupabaseRealtime(
     private val stopped = AtomicBoolean(false)
     @Volatile private var socket: WebSocket? = null
     @Volatile private var joined = false
-    private val topic = "realtime:iopo-${chatId ?: \"inbox\"}-${session.userId}"
+    private val topic = "realtime:iopo-" + (chatId ?: "inbox") + "-" + session.userId
     private val joinRef = "1"
     private var ref = 1
+    @Volatile private var heartbeatTask: ScheduledFuture<*>? = null
 
     fun connect() {
         if (stopped.get()) return
@@ -59,7 +61,8 @@ class SupabaseRealtime(
                 .put("private", false)
             val payload = JSONObject().put("config", config).put("access_token", session.accessToken)
             sendFrame(joinRef, joinRef, topic, "phx_join", payload)
-            scheduler.scheduleAtFixedRate({
+            heartbeatTask?.cancel(false)
+            heartbeatTask = scheduler.scheduleAtFixedRate({
                 if (!stopped.get() && joined) {
                     val heartbeatRef = nextRef()
                     sendFrame(null, heartbeatRef, "phoenix", "heartbeat", JSONObject())
@@ -131,6 +134,7 @@ class SupabaseRealtime(
     fun close() {
         if (!stopped.compareAndSet(false, true)) return
         joined = false
+        heartbeatTask?.cancel(false)
         scheduler.shutdownNow()
         socket?.close(1000, "chat closed")
         socket = null
