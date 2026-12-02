@@ -369,9 +369,10 @@ class MainActivity:ComponentActivity(){
         }catch(e:Exception){
             val raw=e.message.orEmpty()
             val message=when{
-                raw.contains("wait_10_days",true)->"این دستگاه باید ۱۰ روز از زمان ورودش بگذرد تا بتواند دستگاه‌های دیگر را خارج کند."
-                raw.contains("primary_device_protected",true)->"دستگاه اصلی حساب قابل خارج‌کردن نیست."
-                raw.contains("current_device_not_active",true)->"نشست این دستگاه فعال نیست؛ دوباره وارد حساب شو."
+                raw.contains("wait_10_days",true)||raw.contains("۱۰ روز")->"این دستگاه باید ۱۰ روز از زمان ورودش بگذرد تا بتواند دستگاه‌های دیگر را خارج کند."
+                raw.contains("primary_device_protected",true)||raw.contains("دستگاه اصلی")->"دستگاه اصلی حساب قابل خارج‌کردن نیست."
+                raw.contains("current_device_not_active",true)||raw.contains("نشست این دستگاه")->"نشست این دستگاه فعال نیست؛ دوباره وارد حساب شو."
+                raw.contains("target_device_not_found",true)||raw.contains("دستگاه موردنظر")->"دستگاه موردنظر دیگر فعال نیست."
                 else->raw.ifBlank{"خروج دستگاه ناموفق بود"}
             }
             runOnUiThread{busy=false;status=message}
