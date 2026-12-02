@@ -1,6 +1,7 @@
 package com.iopo.chat
 
 import android.Manifest
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,6 +16,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
 import android.os.Looper
+import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -124,12 +126,12 @@ class MainActivity:ComponentActivity(){
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
+                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
-                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,replyTarget,
+                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
@@ -279,7 +281,7 @@ class MainActivity:ComponentActivity(){
                     runOnUiThread{messages=emptyList();replyTarget=null;activePeerBlocked=true;busy=false;status="این کاربر را مسدود کرده‌ای؛ برای ادامه گفتگو از منو رفع مسدودی کن."}
                 }else{
                     val rows=api.messages(s,chat.id)
-                    runOnUiThread{messages=rows;replyTarget=null;activePeerBlocked=false;busy=false;status=""}
+                    runOnUiThread{messages=rows;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
                 }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
@@ -560,6 +562,55 @@ class MainActivity:ComponentActivity(){
                 }
             }catch(e:Exception){runOnUiThread{status=e.message?:"این موقعیت دیگر در دسترس نیست."}}
         }
+    }
+
+    private fun downloadAttachment(item:IopoMessage){
+        val s=session?:return
+        val path=item.attachmentPath?:return
+        busy=true
+        worker.execute{
+            try{
+                val url=api.signedAttachmentUrl(s,path)
+                val safeName=item.body.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"iopo-file"}
+                val request=DownloadManager.Request(Uri.parse(url))
+                    .setTitle(safeName).setDescription("دانلود از گفتگوی IOPO")
+                    .setMimeType(item.mimeType?: "application/octet-stream")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"IOPO/$safeName")
+                    .setAllowedOverMetered(true).setAllowedOverRoaming(false)
+                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                runOnUiThread{busy=false;status="دانلود شروع شد؛ فایل در پوشه Downloads/IOPO ذخیره می‌شود."}
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"شروع دانلود ناموفق بود"}}
+        }
+    }
+
+    private fun autoDownloadAttachments(rows:List<IopoMessage>,s:IopoSession){
+        if(!appSettings.autoDownload)return
+        val prefs=getSharedPreferences("iopo_downloads",MODE_PRIVATE)
+        rows.filter{it.attachmentPath!=null && !it.deleted}.forEach{item->
+            val path=item.attachmentPath?:return@forEach
+            if(prefs.getBoolean(path,false))return@forEach
+            try{
+                val url=api.signedAttachmentUrl(s,path)
+                val name=item.body.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"iopo-file"}
+                val request=DownloadManager.Request(Uri.parse(url))
+                    .setTitle(name).setDescription("دانلود خودکار از IOPO")
+                    .setMimeType(item.mimeType?: "application/octet-stream")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"IOPO/$name")
+                    .setAllowedOverMetered(false).setAllowedOverRoaming(false)
+                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                prefs.edit().putBoolean(path,true).apply()
+            }catch(_:Exception){}
+        }
+    }
+
+    private fun clearAppCache(){
+        try{
+            cacheDir.listFiles()?.forEach{it.deleteRecursively()}
+            externalCacheDir?.listFiles()?.forEach{it.deleteRecursively()}
+            status="حافظه موقت IOPO پاک شد؛ فایل‌های دانلودشده در Downloads باقی می‌مانند."
+        }catch(e:Exception){status=e.message?:"پاک‌کردن حافظه موقت ناموفق بود"}
     }
 
     private fun openAttachment(item:IopoMessage){
@@ -1111,7 +1162,7 @@ private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
-    onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,
+    onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
@@ -1188,7 +1239,7 @@ private fun ChatView(
                                 item.type in listOf("image","video","audio","file") -> {
                                     Text(when(item.type){"image"->"🖼 تصویر";"video"->"🎬 ویدیو";"audio"->"🎵 موسیقی / صدا";else->"📎 فایل"},fontWeight=FontWeight.Bold)
                                     Text(item.body,fontSize=12.sp,color=Color.Gray)
-                                    TextButton(onClick={onOpenAttachment(item)}){Text("بازکردن فایل")}
+                                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={onOpenAttachment(item)}){Text("بازکردن")};TextButton(onClick={onDownloadAttachment(item)}){Text("دانلود")}}
                                 }
                                 else -> {
                                     Text(item.body)
@@ -1318,7 +1369,7 @@ private fun ChatView(
 @Composable
 private fun SettingsView(
     settings:IopoSettings,status:String,busy:Boolean,phone:String,email:String,
-    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onUpdateEmail:(String)->Unit,onRevokeOtherSessions:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
+    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onUpdateEmail:(String)->Unit,onRevokeOtherSessions:()->Unit,onClearCache:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
 ){
     var page by remember{mutableStateOf("")}
     val context=LocalContext.current
@@ -1433,9 +1484,13 @@ private fun SettingsView(
                     SettingSwitch("نمایش دسته‌بندی گفتگوها",settings.chatFoldersEnabled){onSave(settings.copy(chatFoldersEnabled=it))}
                     Text("وضعیت این گزینه در حساب ذخیره می‌شود؛ فیلترهای پوشه‌ای هنوز به فهرست گفتگوها وصل نشده‌اند.",fontSize=12.sp,color=Color.Gray)
                 }
-                "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    SettingSwitch("دانلود خودکار فایل‌ها",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
-                    Text("ترجیح ذخیره می‌شود؛ دریافت خودکار فایل‌ها هنوز فعال نیست. فایل‌ها فعلاً با انتخاب خودت باز می‌شوند.",fontSize=12.sp,color=Color.Gray)
+                "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    SettingSwitch("دانلود خودکار فایل‌ها فقط با وای‌فای",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
+                    Text("فایل‌های گفتگو هنگام بازکردن گفتگو و فقط روی شبکه غیررومینگ و غیرموبایل دانلود می‌شوند. دانلود دستی همیشه در دسترس است.",fontSize=12.sp,color=Color.Gray)
+                    val cacheBytes=(context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()} + (context.externalCacheDir?.walkTopDown()?.filter{it.isFile}?.sumOf{it.length()}?:0L))
+                    Text("حافظه موقت برنامه: "+android.text.format.Formatter.formatShortFileSize(context,cacheBytes),fontWeight=FontWeight.SemiBold)
+                    OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Text("پاک‌کردن حافظه موقت")}
+                    Text("فایل‌های دانلودشده در پوشه Downloads/IOPO ذخیره می‌شوند و با پاک‌کردن حافظه موقت حذف نمی‌شوند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "پس‌زمینه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     Text("پس‌زمینه فعلی: "+when(settings.chatWallpaper){"white"->"سفید ساده";"dark"->"تیره";else->"پیش‌فرض بنفش"},fontWeight=FontWeight.Bold)
