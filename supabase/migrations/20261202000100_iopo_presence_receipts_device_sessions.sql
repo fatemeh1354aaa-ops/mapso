@@ -18,6 +18,9 @@ update public.device_sessions d
   from earliest_device e
  where d.device_id = e.device_id and e.rn = 1;
 
+create unique index if not exists device_sessions_single_primary_per_user_idx
+  on public.device_sessions(user_id) where is_primary = true;
+
 -- Privileged implementation stays in the non-exposed private schema.
 create or replace function private._register_iopo_device(p_device_id uuid, p_device_name text)
 returns jsonb language plpgsql security definer set search_path = ''
