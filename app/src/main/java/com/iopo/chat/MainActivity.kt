@@ -82,6 +82,7 @@ class MainActivity:ComponentActivity(){
     private var appSettings by mutableStateOf(IopoSettings())
     private var settingsScreen by mutableStateOf(false)
     private var notificationsScreen by mutableStateOf(false)
+    private var menuScreen by mutableStateOf(false)
     private var notificationItems by mutableStateOf<List<IopoNotification>>(emptyList())
     private var pendingLocationPermission=false
 
@@ -108,11 +109,12 @@ class MainActivity:ComponentActivity(){
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,::updateSettings,{settingsScreen=false})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
+                        menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{logout()})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
                             {stopRealtime();active=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
-                            {settingsScreen=true},{loadNotifications()},::logout)
+                            {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
                     incomingCall?.let { invite ->
                         AlertDialog(
@@ -699,7 +701,7 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)
 private fun ChatsView(
     chats:List<IopoChat>,status:String,busy:Boolean,unread:Int,
     onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,
-    onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit
+    onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
 ){
     var title by remember{mutableStateOf("")}
     var username by remember{mutableStateOf("")}
@@ -707,11 +709,13 @@ private fun ChatsView(
         Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 Column{
-                    Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold)
+                    Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp)
                     Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+                    Text("ارتباط ساده، امن و دونفره",color=Color.White.copy(alpha=.82f),fontSize=12.sp)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
+                    TextButton(onClick=onMenu){Text("منو",color=Color.White)}
                     TextButton(onClick=onSettings){Text("تنظیمات",color=Color.White)}
                 }
             }
@@ -747,6 +751,55 @@ private fun ChatsView(
     }
 }
 
+@Composable
+private fun MenuView(
+    email:String,chatCount:Int,onBack:()->Unit,onSettings:()->Unit,
+    onNotifications:()->Unit,onLogout:()->Unit
+){
+    Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().background(Purple).padding(18.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
+            Text("منوی IOPO",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            item {
+                Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Purple)){
+                    Column(Modifier.padding(20.dp)){
+                        Text("IOPO",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                        Text("حساب کاربری",color=Color.White.copy(alpha=.9f),fontSize=14.sp)
+                        if(email.isNotBlank())Text(email,color=Color.White,fontSize=13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Text("$chatCount گفتگو",color=Color.White,fontWeight=FontWeight.SemiBold)
+                    }
+                }
+            }
+            item { MenuEntry("⚙️","تنظیمات","ظاهر و حریم خصوصی"){onSettings()} }
+            item { MenuEntry("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید"){onNotifications()} }
+            item { MenuEntry("✨","فضای قابلیت‌های آینده","این بخش فعلاً آمادهٔ شخصی‌سازی است",enabled=false){} }
+            item {
+                Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
+                    Column(Modifier.padding(16.dp)){
+                        Text("منو در حال آماده‌سازی است",fontWeight=FontWeight.Bold)
+                        Text("بعداً می‌توانی بگویی چه گزینه‌هایی اینجا قرار بگیرند؛ فعلاً چیزی را به‌عنوان قابلیت فعال نمایش نمی‌دهیم.",fontSize=13.sp,color=Color.Gray)
+                    }
+                }
+            }
+            item { OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Text("خروج از حساب")} }
+        }
+    }
+}
+
+@Composable
+private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=true,onClick:()->Unit){
+    Card(Modifier.fillMaxWidth().clickable(enabled=enabled,onClick=onClick),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+        Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+            Text(emoji,fontSize=25.sp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color.Gray)}
+            if(enabled)Text("›",fontSize=24.sp,color=Purple) else Text("به‌زودی",fontSize=11.sp,color=Purple)
+        }
+    }
+}
 @Composable
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,
