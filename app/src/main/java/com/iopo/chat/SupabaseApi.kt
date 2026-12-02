@@ -144,7 +144,7 @@ class SupabaseApi {
 
     fun messages(s:IopoSession,chatId:String):List<IopoMessage>{
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,reply:messages!messages_reply_to_id_fkey(body),attachments(object_path,mime_type)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
+        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,reply:messages!messages_reply_to_id_fkey(body),attachments(object_path,mime_type),reads:message_reads(user_id)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
         return (0 until rows.length()).map{ index ->
             val x=rows.getJSONObject(index)
             val a=x.optJSONArray("attachments")?.optJSONObject(0)
@@ -154,7 +154,17 @@ class SupabaseApi {
                 x.optString("message_type","text"),a?.optString("object_path"),a?.optString("mime_type"),
                 x.optString("reply_to_id").takeIf{it.isNotBlank()},
                 reply?.optString("body")?.takeIf{it.isNotBlank()},
-                !x.isNull("edited_at"),!x.isNull("deleted_for_everyone_at"))
+                !x.isNull("edited_at"),!x.isNull("deleted_for_everyone_at"),(x.optJSONArray("reads")?.let{reads->(0 until reads.length()).any{reads.getJSONObject(it).optString("user_id")!=s.userId}}?:false))
+        }
+    }
+
+    fun markChatRead(s:IopoSession,chatId:String){
+        val chat=URLEncoder.encode("eq."+chatId,"UTF-8")
+        val sender=URLEncoder.encode("neq."+s.userId,"UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/messages?select=id&chat_id="+chat+"&sender_id="+sender+"&deleted_for_everyone_at=is.null&limit=200",s.accessToken))
+        for(i in 0 until rows.length()){
+            val id=rows.getJSONObject(i).getString("id")
+            call("POST","/rest/v1/message_reads?on_conflict=message_id,user_id",s.accessToken,JSONObject().put("message_id",id).put("user_id",s.userId),"resolution=ignore-duplicates,return=minimal")
         }
     }
 
