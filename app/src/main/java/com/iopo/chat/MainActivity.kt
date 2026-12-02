@@ -1463,6 +1463,7 @@ private fun SettingsView(
     var phoneInput by remember(phone){mutableStateOf(phone)}
     var emailInput by remember(email){mutableStateOf(email)}
     var localStatus by remember{mutableStateOf("")}
+    LaunchedEffect(page){if(page=="نشست‌های فعال")onLoadDevices()}
     val entries=listOf(
         Triple("👤","عکس پروفایل، نام و شماره","مدیریت اطلاعات حساب"),
         Triple("📱","تغییر شماره تلفن","به‌روزرسانی شماره"),
@@ -1590,14 +1591,15 @@ private fun SettingsView(
                     if(devices.isEmpty())Text("برای دیدن دستگاه‌های واردشده، فهرست را به‌روزرسانی کن.",color=Color.Gray)
                     devices.forEach{device->
                         val created=try{java.time.Instant.parse(device.createdAt)}catch(_:Exception){java.time.Instant.now()}
-                        val canManage=currentDeviceIsPrimary || created.isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(10)))
+                        val currentCreated=devices.firstOrNull{it.deviceId==currentDeviceId}?.createdAt?.let{try{java.time.Instant.parse(it)}catch(_:Exception){null}}
+                        val canManage=currentDeviceIsPrimary || (currentCreated?.isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(10)))==true)
                         Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)){
                             Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                                 Text(device.deviceName.ifBlank{"دستگاه اندرویدی"},fontWeight=FontWeight.Bold)
                                 Text(if(device.isPrimary)"دستگاه اصلی · محافظت‌شده" else if(device.deviceId==currentDeviceId)"این دستگاه" else "دستگاه دیگر",fontSize=12.sp,color=Purple)
                                 Text("آخرین فعالیت: "+device.lastSeenAt.take(19).replace("T"," "),fontSize=11.sp,color=Color.Gray)
                                 if(device.deviceId!=currentDeviceId && !device.isPrimary){
-                                    if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId)},enabled=!busy}){Text("خارج کردن این دستگاه")}
+                                    if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId)},enabled=!busy){Text("خارج کردن این دستگاه")}
                                     else Text("امکان خارج‌کردن پس از ۱۰ روز از ورود این دستگاه فعال می‌شود.",fontSize=11.sp,color=Color.Gray)
                                 }
                             }
