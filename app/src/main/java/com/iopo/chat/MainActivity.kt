@@ -119,7 +119,7 @@ class MainActivity:ComponentActivity(){
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,::updateSettings,::updatePhone,{settingsScreen=false},{logout()})
+                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,{settingsScreen=false},{openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
@@ -407,6 +407,19 @@ class MainActivity:ComponentActivity(){
                 runOnUiThread{profilePhone=next;busy=false;status="شماره تلفن ذخیره شد. پیامک ارسال نشد؛ شماره جدید تأیید مالکیت نشده است."}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"تغییر شماره ناموفق بود"}}
         }
+    }
+
+    private fun updateEmail(next:String){
+        val s=session?:return
+        if(!next.contains("@")||next.length>254){status="ایمیل معتبر وارد کن.";return}
+        busy=true
+        worker.execute{try{api.updateEmail(s,next);runOnUiThread{busy=false;status="درخواست تغییر ایمیل ثبت شد. برای نهایی‌شدن، لینک تأیید Supabase را باز کن."}}catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"درخواست تغییر ایمیل ناموفق بود"}}}
+    }
+
+    private fun revokeOtherSessions(){
+        val s=session?:return
+        busy=true
+        worker.execute{try{api.revokeOtherSessions(s);runOnUiThread{busy=false;status="درخواست خروج از نشست‌های دیگر ارسال شد. توکن‌های دسترسی ممکن است تا پایان اعتبارشان کار کنند."}}catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"بستن نشست‌های دیگر ناموفق بود"}}}
     }
 
     private fun updateSettings(next:IopoSettings){
@@ -977,9 +990,10 @@ private fun ChatView(
     var editing by remember{mutableStateOf<IopoMessage?>(null)}
     var editDraft by remember{mutableStateOf("")}
     val visibleItems=if(searchQuery.trim().isEmpty())items else items.filter{it.body.contains(searchQuery.trim(),true)}
-    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        uri?.let(onUpload)
-    }
+    val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
+    val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
+    val musicPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
+    val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
@@ -1022,7 +1036,7 @@ private fun ChatView(
                                     TextButton(onClick={onOpenLocation(item)}){Text("نمایش روی نقشه")}
                                 }
                                 item.type in listOf("image","video","audio","file") -> {
-                                    Text(when(item.type){"image"->"🖼 تصویر";"video"->"🎬 ویدیو";"audio"->"🎵 صدا";else->"📎 فایل"},fontWeight=FontWeight.Bold)
+                                    Text(when(item.type){"image"->"🖼 تصویر";"video"->"🎬 ویدیو";"audio"->"🎵 موسیقی / صدا";else->"📎 فایل"},fontWeight=FontWeight.Bold)
                                     Text(item.body,fontSize=12.sp,color=Color.Gray)
                                     TextButton(onClick={onOpenAttachment(item)}){Text("بازکردن فایل")}
                                 }
@@ -1056,12 +1070,19 @@ private fun ChatView(
                 TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick={picker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎")}
-            TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
-            OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
-            IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
-                Icon(Icons.Default.Send,"ارسال",tint=Purple)
+        Column(Modifier.fillMaxWidth().padding(horizontal=8.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
+                TextButton(onClick={imagePicker.launch(arrayOf("image/*"))},enabled=!busy){Text("🖼 عکس")}
+                TextButton(onClick={videoPicker.launch(arrayOf("video/*"))},enabled=!busy){Text("🎬 ویدیو")}
+                TextButton(onClick={musicPicker.launch(arrayOf("audio/*"))},enabled=!busy){Text("🎵 موسیقی")}
+                TextButton(onClick={filePicker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎 فایل")}
+            }
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
+                OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
+                IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
+                    Icon(Icons.Default.Send,"ارسال",tint=Purple)
+                }
             }
         }
     }
@@ -1146,8 +1167,8 @@ private fun ChatView(
 
 @Composable
 private fun SettingsView(
-    settings:IopoSettings,status:String,busy:Boolean,phone:String,
-    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onBack:()->Unit,onLogout:()->Unit
+    settings:IopoSettings,status:String,busy:Boolean,phone:String,email:String,
+    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onUpdateEmail:(String)->Unit,onRevokeOtherSessions:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
 ){
     var page by remember{mutableStateOf("")}
     val context=LocalContext.current
@@ -1157,11 +1178,8 @@ private fun SettingsView(
     var newPin by remember{mutableStateOf("")}
     var confirmPin by remember{mutableStateOf("")}
     var phoneInput by remember(phone){mutableStateOf(phone)}
+    var emailInput by remember(email){mutableStateOf(email)}
     var localStatus by remember{mutableStateOf("")}
-    var batterySave by remember{mutableStateOf(false)}
-    var chatFolders by remember{mutableStateOf(true)}
-    var autoDownload by remember{mutableStateOf(false)}
-    var wallpaper by remember{mutableStateOf("پیش‌فرض بنفش")}
     val entries=listOf(
         Triple("👤","عکس پروفایل، نام و شماره","مدیریت اطلاعات حساب"),
         Triple("📱","تغییر شماره تلفن","به‌روزرسانی شماره"),
@@ -1219,10 +1237,9 @@ private fun SettingsView(
             }
         }else{
             when(page){
-                "عکس پروفایل، نام و شماره" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    Text("اطلاعات پروفایل از بخش پروفایل من قابل ویرایش است.",color=Color.Gray)
-                    Spacer(Modifier.height(12.dp))
-                    Text("برای تغییر عکس یا نام نمایشی، از منوی اصلی وارد «پروفایل من» شو.")
+                "عکس پروفایل، نام و شماره" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("عکس پروفایل، نام نمایشی و نام کاربری را از صفحه ویرایش پروفایل مدیریت کن.",color=Color.Gray)
+                    Button(onClick=onOpenProfile,modifier=Modifier.fillMaxWidth()){Text("بازکردن ویرایش پروفایل")}
                 }
                 "تغییر شماره تلفن" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("شماره فعلی: ${phone.ifBlank{"ثبت نشده"}}",fontWeight=FontWeight.Bold)
@@ -1259,29 +1276,37 @@ private fun SettingsView(
                     Text("اعلان‌های پس‌زمینه و تماس در زمان بسته‌بودن برنامه هنوز به سرویس پوش نوتیفیکیشن نیاز دارند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "ذخیره باتری" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    SettingSwitch("حالت ذخیره باتری",batterySave){batterySave=it}
-                    Text("این گزینه فعلاً یک ترجیح داخل برنامه است؛ محدودسازی واقعی سرویس پس‌زمینه هنوز پیاده‌سازی نشده.",fontSize=12.sp,color=Color.Gray)
+                    SettingSwitch("حالت ذخیره باتری",settings.batterySaver){onSave(settings.copy(batterySaver=it))}
+                    Text("ترجیح ذخیره می‌شود؛ محدودسازی واقعی سرویس پس‌زمینه هنوز فعال نیست.",fontSize=12.sp,color=Color.Gray)
                 }
                 "پوشه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    SettingSwitch("نمایش دسته‌بندی گفتگوها",chatFolders){chatFolders=it}
-                    Text("دسته‌بندی خودکار گفتگوها در نسخه بعدی اضافه می‌شود.",fontSize=12.sp,color=Color.Gray)
+                    SettingSwitch("نمایش دسته‌بندی گفتگوها",settings.chatFoldersEnabled){onSave(settings.copy(chatFoldersEnabled=it))}
+                    Text("وضعیت این گزینه در حساب ذخیره می‌شود؛ فیلترهای پوشه‌ای هنوز به فهرست گفتگوها وصل نشده‌اند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    SettingSwitch("دانلود خودکار فایل‌ها",autoDownload){autoDownload=it}
-                    Text("فایل‌ها در حال حاضر با انتخاب خودت دانلود یا باز می‌شوند. پاک‌کردن امن حافظهٔ موقت در این نسخه در دسترس نیست.",fontSize=12.sp,color=Color.Gray)
+                    SettingSwitch("دانلود خودکار فایل‌ها",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
+                    Text("ترجیح ذخیره می‌شود؛ دریافت خودکار فایل‌ها هنوز فعال نیست. فایل‌ها فعلاً با انتخاب خودت باز می‌شوند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "پس‌زمینه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    Text("پس‌زمینه فعلی: $wallpaper",fontWeight=FontWeight.Bold)
-                    listOf("پیش‌فرض بنفش","سفید ساده","تیره").forEach{choice->
-                        Row(Modifier.fillMaxWidth().clickable{wallpaper=choice}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                            RadioButton(selected=wallpaper==choice,onClick={wallpaper=choice})
-                            Text(choice)
+                    Text("پس‌زمینه فعلی: "+when(settings.chatWallpaper){"white"->"سفید ساده";"dark"->"تیره";else->"پیش‌فرض بنفش"},fontWeight=FontWeight.Bold)
+                    listOf("purple" to "پیش‌فرض بنفش","white" to "سفید ساده","dark" to "تیره").forEach{(key,title)->
+                        Row(Modifier.fillMaxWidth().clickable{onSave(settings.copy(chatWallpaper=key))}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                            RadioButton(selected=settings.chatWallpaper==key,onClick={onSave(settings.copy(chatWallpaper=key))})
+                            Text(title)
                         }
                     }
-                    Text("انتخاب فعلاً پیش‌نمایش تنظیم است و هنوز روی پس‌زمینه همه گفتگوها ذخیره نمی‌شود.",fontSize=12.sp,color=Color.Gray)
+                    Text("انتخاب در حساب ذخیره می‌شود؛ اعمال رنگ به حباب‌ها و پس‌زمینه همه گفتگوها هنوز مرحله بعدی است.",fontSize=12.sp,color=Color.Gray)
                 }
-                "نشست‌های فعال" -> InfoSettingsPage("نشست‌های فعال","این دستگاه نشست فعلی حساب توست. فهرست کامل دستگاه‌ها و امکان بستن نشست‌های دیگر هنوز از سمت سرور پیاده‌سازی نشده است.")
-                "تغییر ایمیل" -> InfoSettingsPage("تغییر ایمیل","ایمیل ورود با لینک امن Supabase استفاده می‌شود. تغییر ایمیل باید با تأیید ایمیل فعلی و ایمیل جدید انجام شود؛ این صفحه هنوز به فرایند تغییر ایمیل متصل نیست.")
+                "نشست‌های فعال" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("فهرست نام و مدل دستگاه‌ها از API فعلی قابل دریافت نیست؛ اما می‌توانی همه نشست‌های دیگر را از حساب خارج کنی.")
+                    Button(onClick=onRevokeOtherSessions,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("خروج از همه دستگاه‌های دیگر")}
+                }
+                "تغییر ایمیل" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("ایمیل فعلی: $email",fontWeight=FontWeight.Bold)
+                    OutlinedTextField(emailInput,{emailInput=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("ایمیل جدید")})
+                    Button(onClick={onUpdateEmail(emailInput)},enabled=!busy&&emailInput.contains("@")&&emailInput!=email,modifier=Modifier.fillMaxWidth()){Text("ارسال درخواست تغییر ایمیل")}
+                    Text("تغییر ایمیل تا زمان بازکردن لینک تأیید Supabase نهایی نمی‌شود.",fontSize=12.sp,color=Color.Gray)
+                }
                 "خروج از حساب" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("از حساب IOPO خارج می‌شوی و نشست این دستگاه پاک می‌شود.")
                     Button(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E))){Text("خروج از حساب")}
