@@ -52,13 +52,13 @@ class SupabaseApi {
         val access=values["access_token"] ?: error("لینک ورود کامل نشد. دوباره لینک ورود بگیر.")
         val refresh=values["refresh_token"] ?: error("توکن نشست دریافت نشد.")
         val user=JSONObject(call("GET","/auth/v1/user",access))
-        return IopoSession(access,refresh,user.getString("id"),user.optString("email").ifBlank{null})
+        return IopoSession(access,refresh,user.getString("id"),user.optString("email").takeIf{it.isNotBlank()})
     }
 
     fun refresh(old:IopoSession):IopoSession {
         val j=JSONObject(call("POST","/auth/v1/token?grant_type=refresh_token",body=JSONObject().put("refresh_token",old.refreshToken)))
         val u=j.getJSONObject("user")
-        return IopoSession(j.getString("access_token"),j.getString("refresh_token"),u.getString("id"),u.optString("email").ifBlank{null})
+        return IopoSession(j.getString("access_token"),j.getString("refresh_token"),u.getString("id"),u.optString("email").takeIf{it.isNotBlank()})
     }
 
     fun hasProfile(s:IopoSession):Boolean {
