@@ -152,7 +152,7 @@ class MainActivity:ComponentActivity(){
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
+                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
@@ -204,7 +204,7 @@ class MainActivity:ComponentActivity(){
         worker.execute{
             try{
                 val s=api.callback(uri.toString());store.save(s)
-                runOnUiThread{session=s;status="ورود انجام شد.";loadAccount(s)}
+                runOnUiThread{session=s;status=if(s.emailVerified)"ایمیل تأیید شد و ورود انجام شد." else "ورود انجام شد؛ ایمیل هنوز تأیید نشده است.";loadAccount(s)}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ورود ناموفق بود"}}
         }
     }
@@ -521,9 +521,26 @@ class MainActivity:ComponentActivity(){
 
     private fun updateEmail(next:String){
         val s=session?:return
-        if(!next.contains("@")||next.length>254){status="ایمیل معتبر وارد کن.";return}
+        if(!next.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){status="ایمیل معتبر وارد کن.";return}
+        if(next.equals(s.email.orEmpty(),ignoreCase=true)){status="این ایمیل همین حالا روی حساب ثبت شده است.";return}
         busy=true
-        worker.execute{try{api.updateEmail(s,next);runOnUiThread{busy=false;status="درخواست تغییر ایمیل ثبت شد. برای نهایی‌شدن، لینک تأیید Supabase را باز کن."}}catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"درخواست تغییر ایمیل ناموفق بود"}}}
+        worker.execute{try{
+            api.updateEmail(s,next)
+            val updated=s.copy(pendingEmail=next.trim())
+            store.save(updated)
+            runOnUiThread{session=updated;busy=false;status="لینک تأیید برای تغییر ایمیل ارسال شد. ایمیل قبلی تا زمان تأیید همچنان فعال می‌ماند."}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"درخواست تغییر ایمیل ناموفق بود"}}}
+    }
+
+    private fun resendEmailVerification(){
+        val s=session?:return
+        if(s.emailVerified){status="ایمیل حسابت از قبل تأیید شده است.";return}
+        val currentEmail=s.email?:run{status="ایمیلی برای تأیید پیدا نشد.";return}
+        busy=true
+        worker.execute{try{
+            api.resendEmailVerification(s,currentEmail)
+            runOnUiThread{busy=false;status="لینک تأیید دوباره به $currentEmail ارسال شد. پوشه هرزنامه را هم بررسی کن."}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال دوباره لینک تأیید ناموفق بود"}}}
     }
 
     private fun revokeOtherSessions(){
@@ -1007,7 +1024,7 @@ private fun LoginView(status:String,busy:Boolean,onSend:(String)->Unit){
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
         Text("IOPO",color=Purple,fontWeight=FontWeight.Bold,fontSize=18.sp)
         Text("به IOPO Chat خوش آمدی",fontSize=25.sp,fontWeight=FontWeight.Bold)
-        Text("برای ورود، لینک امن به ایمیلت می‌فرستیم.",color=Color.Gray)
+        Text("برای ورود و تأیید ایمیل، لینک یک‌بارمصرف به ایمیلت می‌فرستیم.",color=Color.Gray)
         Spacer(Modifier.height(22.dp))
         OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true)
         Spacer(Modifier.height(10.dp))
@@ -1494,9 +1511,9 @@ private fun ChatView(
 
 @Composable
 private fun SettingsView(
-    settings:IopoSettings,status:String,busy:Boolean,phone:String,email:String,devices:List<IopoDeviceSession>,currentDeviceId:String,currentDeviceIsPrimary:Boolean,
+    settings:IopoSettings,status:String,busy:Boolean,phone:String,email:String,emailVerified:Boolean,pendingEmail:String,devices:List<IopoDeviceSession>,currentDeviceId:String,currentDeviceIsPrimary:Boolean,
     onLoadDevices:()->Unit,onRevokeDevice:(String)->Unit,
-    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onUpdateEmail:(String)->Unit,onRevokeOtherSessions:()->Unit,onClearCache:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
+    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onUpdateEmail:(String)->Unit,onResendEmailVerification:()->Unit,onRevokeOtherSessions:()->Unit,onClearCache:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
 ){
     var page by remember{mutableStateOf("")}
     val context=LocalContext.current
@@ -1655,9 +1672,15 @@ private fun SettingsView(
                 }
                 "تغییر ایمیل" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("ایمیل فعلی: $email",fontWeight=FontWeight.Bold)
+                    Text(if(emailVerified)"✓ ایمیل فعلی تأیید شده است." else "⚠ ایمیل فعلی هنوز تأیید نشده است.",fontWeight=FontWeight.SemiBold,color=if(emailVerified)Color(0xFF16834A) else Color(0xFFB26A00))
+                    if(!emailVerified)OutlinedButton(onClick=onResendEmailVerification,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("ارسال دوباره لینک تأیید ایمیل فعلی")}
+                    if(pendingEmail.isNotBlank()){
+                        Text("در انتظار تأیید ایمیل جدید: $pendingEmail",fontWeight=FontWeight.Bold,color=Purple)
+                        Text("ایمیل فعلی تا وقتی لینک تأیید ایمیل جدید باز نشود، تغییر نمی‌کند.",fontSize=12.sp,color=Color.Gray)
+                    }
                     OutlinedTextField(emailInput,{emailInput=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("ایمیل جدید")})
-                    Button(onClick={onUpdateEmail(emailInput)},enabled=!busy&&emailInput.contains("@")&&emailInput!=email,modifier=Modifier.fillMaxWidth()){Text("ارسال درخواست تغییر ایمیل")}
-                    Text("تغییر ایمیل تا زمان بازکردن لینک تأیید Supabase نهایی نمی‌شود.",fontSize=12.sp,color=Color.Gray)
+                    Button(onClick={onUpdateEmail(emailInput)},enabled=!busy&&emailInput.contains("@")&&!emailInput.equals(email,ignoreCase=true)&&!emailInput.equals(pendingEmail,ignoreCase=true),modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ارسال…" else "ارسال لینک تأیید ایمیل جدید")}
+                    Text("پس از بازکردن لینک ارسالی، به IOPO برمی‌گردی. بسته به تنظیم امنیتی پروژه ممکن است تأیید ایمیل قدیمی و جدید لازم باشد.",fontSize=12.sp,color=Color.Gray)
                 }
                 "خروج از حساب" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("از حساب IOPO خارج می‌شوی و نشست این دستگاه پاک می‌شود.")
