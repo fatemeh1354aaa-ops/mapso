@@ -2,7 +2,7 @@
 alter table public.device_sessions
   add column if not exists is_active boolean not null default true;
 
--- Preserve the earliest registered device as the account's primary device
+-- Preserve the earliest registered device as the account's primary device.
 with users_without_primary as (
   select distinct user_id from public.device_sessions where is_primary = false
   except
@@ -18,11 +18,9 @@ update public.device_sessions d
   from earliest_device e
  where d.device_id = e.device_id and e.rn = 1;
 
-create or replace function public.register_iopo_device(p_device_id uuid, p_device_name text)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
+-- Privileged implementation stays in the non-exposed private schema.
+create or replace function private._register_iopo_device(p_device_id uuid, p_device_name text)
+returns jsonb language plpgsql security definer set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -52,11 +50,8 @@ begin
 end;
 $$;
 
-create or replace function public.touch_iopo_device(p_device_id uuid)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
+create or replace function private._touch_iopo_device(p_device_id uuid)
+returns boolean language plpgsql security definer set search_path = ''
 as $$
 declare v_uid uuid := auth.uid();
 begin
@@ -68,11 +63,8 @@ begin
 end;
 $$;
 
-create or replace function public.logout_iopo_device(p_device_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
+create or replace function private._logout_iopo_device(p_device_id uuid)
+returns void language plpgsql security definer set search_path = ''
 as $$
 declare v_uid uuid := auth.uid();
 begin
@@ -83,11 +75,8 @@ begin
 end;
 $$;
 
-create or replace function public.revoke_iopo_device(p_current_device uuid, p_target_device uuid)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
+create or replace function private._revoke_iopo_device(p_current_device uuid, p_target_device uuid)
+returns boolean language plpgsql security definer set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -117,6 +106,33 @@ begin
   return true;
 end;
 $$;
+
+grant usage on schema private to authenticated;
+revoke all on function private._register_iopo_device(uuid,text) from public, anon;
+revoke all on function private._touch_iopo_device(uuid) from public, anon;
+revoke all on function private._logout_iopo_device(uuid) from public, anon;
+revoke all on function private._revoke_iopo_device(uuid,uuid) from public, anon;
+grant execute on function private._register_iopo_device(uuid,text) to authenticated;
+grant execute on function private._touch_iopo_device(uuid) to authenticated;
+grant execute on function private._logout_iopo_device(uuid) to authenticated;
+grant execute on function private._revoke_iopo_device(uuid,uuid) to authenticated;
+
+-- Public RPC wrappers are SECURITY INVOKER; their guarded implementation is private.
+create or replace function public.register_iopo_device(p_device_id uuid, p_device_name text)
+returns jsonb language sql security invoker set search_path = ''
+as $$ select private._register_iopo_device(p_device_id,p_device_name); $$;
+
+create or replace function public.touch_iopo_device(p_device_id uuid)
+returns boolean language sql security invoker set search_path = ''
+as $$ select private._touch_iopo_device(p_device_id); $$;
+
+create or replace function public.logout_iopo_device(p_device_id uuid)
+returns void language sql security invoker set search_path = ''
+as $$ select private._logout_iopo_device(p_device_id); $$;
+
+create or replace function public.revoke_iopo_device(p_current_device uuid, p_target_device uuid)
+returns boolean language sql security invoker set search_path = ''
+as $$ select private._revoke_iopo_device(p_current_device,p_target_device); $$;
 
 revoke all on function public.register_iopo_device(uuid,text) from public, anon;
 revoke all on function public.touch_iopo_device(uuid) from public, anon;
