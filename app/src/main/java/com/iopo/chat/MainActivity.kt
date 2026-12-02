@@ -2,6 +2,8 @@ package com.iopo.chat
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -32,6 +34,23 @@ class MainActivity:ComponentActivity(){
     private val api=SupabaseApi()
     private lateinit var store:SecureSessionStore
     private val worker=Executors.newSingleThreadExecutor()
+    private val mainHandler=Handler(Looper.getMainLooper())
+    private var pollChatId:String?=null
+    private val pollMessages=object:Runnable{
+        override fun run(){
+            val chatId=pollChatId ?: return
+            val currentSession=session ?: return
+            worker.execute{
+                try{
+                    val latest=api.messages(currentSession,chatId)
+                    runOnUiThread{
+                        if(active?.id==chatId && messages!=latest) messages=latest
+                    }
+                }catch(_:Exception){}
+                if(pollChatId==chatId) mainHandler.postDelayed(this,4000)
+            }
+        }
+    }
     private var session by mutableStateOf<IopoSession?>(null)
     private var profileOk by mutableStateOf(false)
     private var busy by mutableStateOf(false)
@@ -54,7 +73,7 @@ class MainActivity:ComponentActivity(){
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
-                            {active=null;status=""},::sendMessage)
+                            {stopMessageSync();active=null;status=""},::sendMessage)
                         else -> ChatsView(chats,status,busy,::openChat,::newGroup,::logout)
                     }
                 }
@@ -124,8 +143,20 @@ class MainActivity:ComponentActivity(){
         }
     }
 
+    private fun startMessageSync(chatId:String){
+        mainHandler.removeCallbacks(pollMessages)
+        pollChatId=chatId
+        mainHandler.postDelayed(pollMessages,4000)
+    }
+
+    private fun stopMessageSync(){
+        pollChatId=null
+        mainHandler.removeCallbacks(pollMessages)
+    }
+
     private fun openChat(chat:IopoChat){
         active=chat;busy=true;messages=emptyList()
+        startMessageSync(chat.id)
         val s=session?:return
         worker.execute{
             try{val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;busy=false;status=""}}
@@ -156,11 +187,12 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun logout(){
+        stopMessageSync()
         store.clear();session=null;profileOk=false;active=null;chats=emptyList();messages=emptyList()
         status="از حساب خارج شدی."
     }
 
-    override fun onDestroy(){worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){stopMessageSync();worker.shutdown();super.onDestroy()}
 }
 
 @Composable
