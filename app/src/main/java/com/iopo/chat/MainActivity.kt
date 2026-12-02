@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -92,6 +93,7 @@ class MainActivity:ComponentActivity(){
     private var menuScreen by mutableStateOf(false)
     private var profileScreen by mutableStateOf(false)
     private var profileName by mutableStateOf("")
+    private var profilePhone by mutableStateOf("")
     private var profileAvatar by mutableStateOf("")
     private var notificationItems by mutableStateOf<List<IopoNotification>>(emptyList())
     private var pendingLocationPermission=false
@@ -117,7 +119,7 @@ class MainActivity:ComponentActivity(){
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> SettingsView(appSettings,status,busy,::updateSettings,{settingsScreen=false})
+                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,::updateSettings,::updatePhone,{settingsScreen=false},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
@@ -183,7 +185,8 @@ class MainActivity:ComponentActivity(){
                 val list=if(ok)api.chats(s)else emptyList()
                 val prefs=if(ok)api.getSettings(s)else IopoSettings()
                 val notices=if(ok)api.notifications(s)else emptyList()
-                runOnUiThread{profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;busy=false;if(ok)startRealtime(null);if(!ok)status="پروفایلت را تکمیل کن."}
+                val phone=if(ok)api.privatePhone(s)else ""
+                runOnUiThread{profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok)startRealtime(null);if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خطا در دریافت اطلاعات"}}
         }
     }
@@ -211,7 +214,7 @@ class MainActivity:ComponentActivity(){
                 val prefs=api.getSettings(s)
                 val notices=api.notifications(s)
                 runOnUiThread{
-                    profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;busy=false
+                    profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false
                     status="پروفایل ذخیره شد.";startRealtime(null)
                 }
             }
@@ -392,6 +395,19 @@ class MainActivity:ComponentActivity(){
         }
     }
 
+
+    private fun updatePhone(next:String){
+        val s=session?:return
+        if(!next.matches(Regex("^\\+[1-9][0-9]{7,14}$"))){status="شماره را با کد کشور وارد کن؛ مثل +4915123456789.";return}
+        if(next==profilePhone){status="شماره جدید با شماره فعلی یکسان است.";return}
+        busy=true
+        worker.execute{
+            try{
+                api.updatePrivatePhone(s,next)
+                runOnUiThread{profilePhone=next;busy=false;status="شماره تلفن ذخیره شد. پیامک ارسال نشد؛ شماره جدید تأیید مالکیت نشده است."}
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"تغییر شماره ناموفق بود"}}
+        }
+    }
 
     private fun updateSettings(next:IopoSettings){
         val s=session?:return
@@ -1130,10 +1146,17 @@ private fun ChatView(
 
 @Composable
 private fun SettingsView(
-    settings:IopoSettings,status:String,busy:Boolean,
-    onSave:(IopoSettings)->Unit,onBack:()->Unit
+    settings:IopoSettings,status:String,busy:Boolean,phone:String,
+    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onBack:()->Unit,onLogout:()->Unit
 ){
     var page by remember{mutableStateOf("")}
+    val context=LocalContext.current
+    val securityStore=remember(context){SettingsSecurityStore(context)}
+    var unlocked by remember{mutableStateOf(!securityStore.hasPin())}
+    var pinEntry by remember{mutableStateOf("")}
+    var newPin by remember{mutableStateOf("")}
+    var confirmPin by remember{mutableStateOf("")}
+    var phoneInput by remember(phone){mutableStateOf(phone)}
     var batterySave by remember{mutableStateOf(false)}
     var chatFolders by remember{mutableStateOf(true)}
     var autoDownload by remember{mutableStateOf(false)}
@@ -1157,7 +1180,18 @@ private fun SettingsView(
             TextButton(onClick={if(page.isNotBlank())page="" else onBack()}){Text("‹ بازگشت",color=Color.White)}
             Text(if(page.isBlank())"تنظیمات IOPO" else page,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
         }
-        if(page.isBlank()){
+        if(!unlocked){
+            AlertDialog(
+                onDismissRequest={},
+                title={Text("قفل تنظیمات IOPO")},
+                text={Column{
+                    Text("برای ورود به تنظیمات، رمز دوم ۶ رقمی این دستگاه را وارد کن.")
+                    OutlinedTextField(pinEntry,{pinEntry=it.filter(Char::isDigit).take(6)},label={Text("رمز دوم")},singleLine=true)
+                }},
+                confirmButton={TextButton(onClick={if(securityStore.verifyPin(pinEntry)){unlocked=true;pinEntry=""}else pinEntry=""}){Text("تأیید")}},
+                dismissButton={TextButton(onClick=onBack){Text("بازگشت")}}
+            )
+        }else if(page.isBlank()){
             LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
                 item {
                     Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Purple),modifier=Modifier.fillMaxWidth()){
@@ -1189,8 +1223,28 @@ private fun SettingsView(
                     Spacer(Modifier.height(12.dp))
                     Text("برای تغییر عکس یا نام نمایشی، از منوی اصلی وارد «پروفایل من» شو.")
                 }
-                "تغییر شماره تلفن" -> InfoSettingsPage("تغییر شماره تلفن","برای تغییر امن شماره باید شماره جدید با کد پیامکی تأیید شود. این فرایند هنوز به سرویس تأیید شماره متصل نشده است.")
-                "تأیید دومرحله‌ای" -> InfoSettingsPage("تأیید دومرحله‌ای","این قابلیت برای فعال‌شدن به پیاده‌سازی امن رمز دوم و بازیابی حساب در سرویس ورود نیاز دارد؛ فعلاً فعال نیست.")
+                "تغییر شماره تلفن" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("شماره فعلی: ${phone.ifBlank{"ثبت نشده"}}",fontWeight=FontWeight.Bold)
+                    OutlinedTextField(phoneInput,{phoneInput=it},Modifier.fillMaxWidth(),label={Text("شماره جدید با کد کشور")},singleLine=true)
+                    Button(onClick={onUpdatePhone(phoneInput)},enabled=!busy&&phoneInput.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ذخیره…" else "ذخیره شماره جدید")}
+                    Text("بدون پیامک ذخیره می‌شود. چون مالکیت شماره جدید بررسی نمی‌شود، شماره تا زمان تأیید در سرویس مخابراتی قابل‌اعتماد محسوب نمی‌شود.",fontSize=12.sp,color=Color.Gray)
+                }
+                "تأیید دومرحله‌ای" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("رمز دوم مخصوص همین دستگاه",fontWeight=FontWeight.Bold,color=Purple)
+                    Text("این قفل محلی است و برای ورود به تنظیمات در این دستگاه استفاده می‌شود؛ جایگزین تأیید دومرحله‌ای سراسری حساب نیست.",fontSize=12.sp,color=Color.Gray)
+                    if(securityStore.hasPin()){
+                        Text("رمز دوم دستگاه فعال است.",color=Purple)
+                        OutlinedButton(onClick={securityStore.disablePin();unlocked=true}){Text("غیرفعال‌کردن رمز دوم دستگاه")}
+                    }else{
+                        OutlinedTextField(newPin,{newPin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("رمز ۶ رقمی")},singleLine=true)
+                        OutlinedTextField(confirmPin,{confirmPin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("تکرار رمز")},singleLine=true)
+                        Button(onClick={
+                            if(newPin.length!=6)status="رمز باید ۶ رقم باشد."
+                            else if(newPin!=confirmPin)status="دو رمز یکسان نیستند."
+                            else try{securityStore.setPin(newPin);newPin="";confirmPin="";unlocked=true;status="قفل محلی تنظیمات فعال شد."}catch(e:Exception){status=e.message?:"ذخیره رمز ناموفق بود"}
+                        },modifier=Modifier.fillMaxWidth()){Text("فعال‌کردن رمز دوم")}
+                    }
+                }
                 "ظاهر برنامه" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     Text("حالت برنامه",fontWeight=FontWeight.Bold,color=Purple)
                     SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
@@ -1227,7 +1281,10 @@ private fun SettingsView(
                 }
                 "نشست‌های فعال" -> InfoSettingsPage("نشست‌های فعال","این دستگاه نشست فعلی حساب توست. فهرست کامل دستگاه‌ها و امکان بستن نشست‌های دیگر هنوز از سمت سرور پیاده‌سازی نشده است.")
                 "تغییر ایمیل" -> InfoSettingsPage("تغییر ایمیل","ایمیل ورود با لینک امن Supabase استفاده می‌شود. تغییر ایمیل باید با تأیید ایمیل فعلی و ایمیل جدید انجام شود؛ این صفحه هنوز به فرایند تغییر ایمیل متصل نیست.")
-                "خروج از حساب" -> InfoSettingsPage("خروج از حساب","برای خروج از حساب از دکمهٔ خروج در منوی اصلی استفاده کن. نشست محلی این دستگاه پاک می‌شود.")
+                "خروج از حساب" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("از حساب IOPO خارج می‌شوی و نشست این دستگاه پاک می‌شود.")
+                    Button(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E))){Text("خروج از حساب")}
+                }
             }
             StatusLine(if(busy)"در حال ذخیره…" else status)
         }
