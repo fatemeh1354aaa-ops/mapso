@@ -160,7 +160,7 @@ class MainActivity:ComponentActivity(){
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::openLocationMessage,replyTarget,
-                            ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
+                            ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,
@@ -413,7 +413,7 @@ class MainActivity:ComponentActivity(){
         if(item.senderId!=s.userId)return
         worker.execute{try{api.deleteMessage(s,item.id);val chat=active?:return@execute;val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام برای همه حذف شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"حذف پیام ناموفق بود"}}}
     }
-    private fun setReplyTarget(item:IopoMessage){replyTarget=if(item.id.isBlank())null else item}
+    private fun chooseReplyTarget(item:IopoMessage){replyTarget=if(item.id.isBlank())null else item}
     private fun forwardMessage(item:IopoMessage,target:IopoChat){
         val s=session?:return
         if(item.type!="text"||item.deleted)return
