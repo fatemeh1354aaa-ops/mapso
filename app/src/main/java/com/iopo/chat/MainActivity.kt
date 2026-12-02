@@ -1050,6 +1050,22 @@ private fun ChatView(
             dismissButton={TextButton(onClick={reportDialog=false}){Text("لغو")}}
         )
     }
+    if(forwardingItem!=null){
+        AlertDialog(
+            onDismissRequest={forwardingItem=null},
+            title={Text("انتخاب گفتگو برای هدایت")},
+            text={
+                LazyColumn(Modifier.heightIn(max=360.dp)){
+                    items(availableChats.filter{it.id!=chat.id},key={it.id}){target->
+                        TextButton(onClick={forwardingItem?.let{onForward(it,target)};forwardingItem=null},modifier=Modifier.fillMaxWidth()){
+                            Text(target.title,modifier=Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton={TextButton(onClick={forwardingItem=null}){Text("لغو")}}
+        )
+    }
     if(groupDialog){
         val role=groupMembers.firstOrNull{it.userId==myId}?.role.orEmpty()
         val canManage=role=="owner"||role=="admin"
