@@ -142,10 +142,8 @@ class SupabaseApi {
     }
 
     fun finishCall(s:IopoSession,callId:String){
-        val id=URLEncoder.encode("eq.$callId","UTF-8")
-        call("PATCH","/rest/v1/calls?id=$id",s.accessToken,
-            JSONObject().put("status","ended"),
-            "return=minimal")
+        call("POST","/rest/v1/rpc/finish_call",s.accessToken,
+            JSONObject().put("p_call_id",callId))
     }
 
     fun send(s:IopoSession,chatId:String,body:String){
