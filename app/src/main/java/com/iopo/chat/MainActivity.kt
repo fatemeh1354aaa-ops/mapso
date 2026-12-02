@@ -16,6 +16,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
 import android.os.Looper
+import android.os.Handler
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -105,10 +106,32 @@ class MainActivity:ComponentActivity(){
     private var profileAvatar by mutableStateOf("")
     private var notificationItems by mutableStateOf<List<IopoNotification>>(emptyList())
     private var pendingLocationPermission=false
+    private lateinit var localDeviceId:String
+    private var activeDeviceIsPrimary=false
+    private var deviceSessions by mutableStateOf<List<IopoDeviceSession>>(emptyList())
+    private var peerPresence by mutableStateOf<IopoPresence?>(null)
+    private val lifecycleHandler=Handler(Looper.getMainLooper())
+    private val heartbeatRunnable=object:Runnable{
+        override fun run(){
+            val current=session ?: return
+            worker.execute{
+                try{
+                    if(!api.touchDevice(current,localDeviceId)){
+                        runOnUiThread{status="این دستگاه از نشست‌های فعال خارج شده است.";logout()}
+                        return@execute
+                    }
+                    api.setPresence(current,true)
+                    runOnUiThread{if(active?.type=="direct")refreshPeerPresence()}
+                }catch(_:Exception){}
+            }
+            lifecycleHandler.postDelayed(this,30_000)
+        }
+    }
 
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         store=SecureSessionStore(this)
+        localDeviceId=getSharedPreferences("iopo_device",MODE_PRIVATE).getString("id",null)?:java.util.UUID.randomUUID().toString().also{getSharedPreferences("iopo_device",MODE_PRIVATE).edit().putString("id",it).apply()}
         session=store.load()
         if(session!=null) refreshSession()
         handleIntent(intent)
@@ -200,12 +223,16 @@ class MainActivity:ComponentActivity(){
     private fun loadAccount(s:IopoSession){
         worker.execute{
             try{
+                val device=api.registerDevice(s,localDeviceId,(Build.MANUFACTURER+" "+Build.MODEL).trim().take(100))
+                if(!device.optBoolean("allowed",false)) error("این دستگاه قبلاً از حساب خارج شده است؛ دوباره وارد شو.")
+                activeDeviceIsPrimary=device.optBoolean("is_primary",false)
+                api.setPresence(s,true)
                 val ok=api.hasProfile(s)
                 val list=if(ok)api.chats(s)else emptyList()
                 val prefs=if(ok)api.getSettings(s)else IopoSettings()
                 val notices=if(ok)api.notifications(s)else emptyList()
                 val phone=if(ok)api.privatePhone(s)else ""
-                runOnUiThread{profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok)startRealtime(null);if(!ok)status="پروفایلت را تکمیل کن."}
+                runOnUiThread{profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"خطا در دریافت اطلاعات"}}
         }
     }
