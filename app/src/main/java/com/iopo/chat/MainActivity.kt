@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -111,9 +112,10 @@ class MainActivity:ComponentActivity(){
                         settingsScreen -> SettingsView(appSettings,status,busy,::updateSettings,{settingsScreen=false})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{logout()})
-                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
-                            {stopRealtime();active=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
-                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage)
+                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,replyTarget,
+                            {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
+                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,
+                            ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
@@ -822,38 +824,66 @@ private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,
-    onOpenLocation:(IopoMessage)->Unit
+    onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
+    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage)->Unit
 ){
     var draft by remember{mutableStateOf("")}
+    var searchQuery by remember{mutableStateOf("")}
+    var editing by remember{mutableStateOf<IopoMessage?>(null)}
+    var editDraft by remember{mutableStateOf("")}
+    val visibleItems=if(searchQuery.isBlank())items else items.filter{it.body.contains(searchQuery,true)}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         uri?.let(onUpload)
     }
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
-            Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp,modifier=Modifier.weight(1f))
+            if(searchQuery.isNotEmpty()){
+                OutlinedTextField(searchQuery,{searchQuery=it},Modifier.weight(1f),singleLine=true,placeholder={Text("جست‌وجو در پیام‌ها")})
+                TextButton(onClick={searchQuery=""}){Text("بستن",color=Color.White)}
+            }else{
+                Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp,modifier=Modifier.weight(1f))
+                IconButton(onClick={searchQuery=" "}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
+            }
             if(chat.type=="direct"){
                 IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی دونفره",tint=Color.White)}
                 IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری دونفره",tint=Color.White)}
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
-            items(items){item->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start){
-                    Surface(color=if(item.senderId==myId)Pale else Color.White,shape=RoundedCornerShape(14.dp)){
+            items(visibleItems,key={it.id}){item->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
+                    Surface(color=if(item.senderId==myId)Pale else MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(14.dp)){
                         Column(Modifier.widthIn(max=300.dp).padding(10.dp)){
-                            when(item.type){
-                                "location" -> {
+                            if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=Purple)
+                            when{
+                                item.deleted -> Text("این پیام حذف شده است",color=Color.Gray,fontSize=13.sp)
+                                item.type=="location" -> {
                                     Text("📍 موقعیت مکانی",fontWeight=FontWeight.Bold)
                                     Text("موقعیت اشتراک‌گذاری‌شده؛ برای بازکردن نقشه لمس کن.",fontSize=12.sp,color=Color.Gray)
                                     TextButton(onClick={onOpenLocation(item)}){Text("نمایش روی نقشه")}
                                 }
-                                "image","video","audio","file" -> {
+                                item.type in listOf("image","video","audio","file") -> {
                                     Text(when(item.type){"image"->"🖼 تصویر";"video"->"🎬 ویدیو";"audio"->"🎵 صدا";else->"📎 فایل"},fontWeight=FontWeight.Bold)
                                     Text(item.body,fontSize=12.sp,color=Color.Gray)
                                     TextButton(onClick={onOpenAttachment(item)}){Text("بازکردن فایل")}
                                 }
-                                else -> Text(item.body)
+                                else -> {
+                                    Text(item.body)
+                                    if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
+                                }
+                            }
+                        }
+                    }
+                    var menuExpanded by remember(item.id){mutableStateOf(false)}
+                    Box{
+                        IconButton(onClick={menuExpanded=true}){Text("⋮",color=Purple,fontSize=20.sp)}
+                        DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
+                            DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
+                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick=menuExpanded=false;onForward(item))
+                            if(item.senderId==myId&&!item.deleted){
+                                DropdownMenuItem(text={Text("ویرایش")},onClick=menuExpanded=false;editing=item;editDraft=item.body)
+                                DropdownMenuItem(text={Text("حذف برای همه")},onClick=menuExpanded=false;onDelete(item))
                             }
                         }
                     }
@@ -862,6 +892,12 @@ private fun ChatView(
             }
         }
         StatusLine(status)
+        if(replyTarget!=null){
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                Text("پاسخ به: "+replyTarget.body.take(70),Modifier.weight(1f),fontSize=12.sp,color=Purple)
+                TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick={picker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎")}
             TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
@@ -870,6 +906,15 @@ private fun ChatView(
                 Icon(Icons.Default.Send,"ارسال",tint=Purple)
             }
         }
+    }
+    if(editing!=null){
+        AlertDialog(
+            onDismissRequest={editing=null},
+            title={Text("ویرایش پیام")},
+            text={OutlinedTextField(editDraft,{editDraft=it},label={Text("متن پیام")})},
+            confirmButton={TextButton(onClick={editing?.let{onEdit(it,editDraft)};editing=null}){Text("ذخیره")}},
+            dismissButton={TextButton(onClick={editing=null}){Text("لغو")}}
+        )
     }
 }
 
