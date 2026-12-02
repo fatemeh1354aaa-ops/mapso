@@ -1570,8 +1570,25 @@ private fun SettingsView(
                     Text("انتخاب در حساب ذخیره می‌شود؛ اعمال رنگ به حباب‌ها و پس‌زمینه همه گفتگوها هنوز مرحله بعدی است.",fontSize=12.sp,color=Color.Gray)
                 }
                 "نشست‌های فعال" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("فهرست نام و مدل دستگاه‌ها از API فعلی قابل دریافت نیست؛ اما می‌توانی همه نشست‌های دیگر را از حساب خارج کنی.")
-                    Button(onClick=onRevokeOtherSessions,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("خروج از همه دستگاه‌های دیگر")}
+                    Text(if(currentDeviceIsPrimary)"این دستگاه، دستگاه اصلی حساب است و همیشه می‌تواند دستگاه‌های دیگر را خارج کند." else "دستگاه اصلی قابل خارج‌کردن نیست. دستگاه‌های دیگر پس از ۱۰ روز اجازه مدیریت نشست‌ها را می‌گیرند.",fontSize=13.sp,color=Color.Gray)
+                    OutlinedButton(onClick=onLoadDevices,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("به‌روزرسانی فهرست دستگاه‌ها")}
+                    if(devices.isEmpty())Text("برای دیدن دستگاه‌های واردشده، فهرست را به‌روزرسانی کن.",color=Color.Gray)
+                    devices.forEach{device->
+                        val created=try{java.time.Instant.parse(device.createdAt)}catch(_:Exception){java.time.Instant.now()}
+                        val canManage=currentDeviceIsPrimary || created.isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(10)))
+                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)){
+                            Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                Text(device.deviceName.ifBlank{"دستگاه اندرویدی"},fontWeight=FontWeight.Bold)
+                                Text(if(device.isPrimary)"دستگاه اصلی · محافظت‌شده" else if(device.deviceId==currentDeviceId)"این دستگاه" else "دستگاه دیگر",fontSize=12.sp,color=Purple)
+                                Text("آخرین فعالیت: "+device.lastSeenAt.take(19).replace("T"," "),fontSize=11.sp,color=Color.Gray)
+                                if(device.deviceId!=currentDeviceId && !device.isPrimary){
+                                    if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId),enabled=!busy}){Text("خارج کردن این دستگاه")}
+                                    else Text("امکان خارج‌کردن پس از ۱۰ روز از ورود این دستگاه فعال می‌شود.",fontSize=11.sp,color=Color.Gray)
+                                }
+                            }
+                        }
+                    }
+                    Text("دستگاه خارج‌شده در بررسی بعدی اتصال، از حساب بیرون می‌رود.",fontSize=11.sp,color=Color.Gray)
                 }
                 "تغییر ایمیل" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("ایمیل فعلی: $email",fontWeight=FontWeight.Bold)
