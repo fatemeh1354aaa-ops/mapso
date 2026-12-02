@@ -1,6 +1,7 @@
 package com.iopo.chat
 
 import android.content.Context
+import android.media.AudioManager
 import org.json.JSONObject
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraVideoCapturer
@@ -26,6 +27,7 @@ class WebRtcCallManager(
 ) {
     val eglBase: EglBase = EglBase.create()
     private val appContext = context.applicationContext
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val factory: PeerConnectionFactory
     private val peer: PeerConnection
     private val audioSource: org.webrtc.AudioSource
@@ -38,6 +40,8 @@ class WebRtcCallManager(
         private set
     private var remoteRenderer: SurfaceViewRenderer? = null
     private var localRenderer: SurfaceViewRenderer? = null
+    private val queuedRemoteIce = mutableListOf<IceCandidate>()
+    private var remoteDescriptionSet = false
 
     private val observer = object : PeerConnection.Observer {
         override fun onSignalingChange(state: PeerConnection.SignalingState) {}
@@ -77,6 +81,8 @@ class WebRtcCallManager(
     }
 
     init {
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        audioManager.isSpeakerphoneOn = true
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(appContext)
                 .createInitializationOptions()
@@ -171,6 +177,8 @@ class WebRtcCallManager(
         val offer = SessionDescription(SessionDescription.Type.OFFER, sdpText)
         peer.setRemoteDescription(object : SdpObserver {
             override fun onSetSuccess() {
+                remoteDescriptionSet = true
+                flushRemoteIce()
                 peer.createAnswer(object : SdpObserver {
                     override fun onCreateSuccess(sdp: SessionDescription) {
                         peer.setLocalDescription(object : SdpObserver {
@@ -193,7 +201,7 @@ class WebRtcCallManager(
 
     fun applyAnswer(sdpText: String, onError: (String) -> Unit) {
         peer.setRemoteDescription(object : SdpObserver {
-            override fun onSetSuccess() {}
+            override fun onSetSuccess() { remoteDescriptionSet = true; flushRemoteIce() }
             override fun onSetFailure(error: String) = onError(error)
             override fun onCreateSuccess(value: SessionDescription) {}
             override fun onCreateFailure(error: String) {}
@@ -206,7 +214,12 @@ class WebRtcCallManager(
             json.optInt("sdpMLineIndex"),
             json.optString("candidate")
         )
-        peer.addIceCandidate(candidate)
+        if (remoteDescriptionSet) peer.addIceCandidate(candidate) else queuedRemoteIce.add(candidate)
+    }
+
+    private fun flushRemoteIce() {
+        queuedRemoteIce.forEach { peer.addIceCandidate(it) }
+        queuedRemoteIce.clear()
     }
 
     fun close() {
@@ -221,6 +234,8 @@ class WebRtcCallManager(
         audioTrack.dispose()
         audioSource.dispose()
         factory.dispose()
+        audioManager.isSpeakerphoneOn = false
+        audioManager.mode = AudioManager.MODE_NORMAL
         eglBase.release()
     }
 }
