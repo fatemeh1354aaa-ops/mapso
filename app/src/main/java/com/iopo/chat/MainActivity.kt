@@ -54,7 +54,7 @@ class MainActivity:ComponentActivity(){
     private var micEnabled by mutableStateOf(true)
     private var cameraEnabled by mutableStateOf(true)
     private var pendingPermissionVideo=false
-    private val pendingIce=mutableListOf<JSONObject>()
+    private val pendingIce=mutableListOf<Pair<String,JSONObject>>()
     private var session by mutableStateOf<IopoSession?>(null)
     private var profileOk by mutableStateOf(false)
     private var busy by mutableStateOf(false)
@@ -333,7 +333,7 @@ class MainActivity:ComponentActivity(){
             "answer"->if(callId==activeCallId)callManager?.applyAnswer(payload.optString("sdp")){error->runOnUiThread{callStatus=error}}
             "ice"->{
                 if(callManager!=null && callId==activeCallId) callManager?.addRemoteIce(payload)
-                else if(activeCallId==null) pendingIce.add(payload)
+                else if(activeCallId==null) pendingIce.add(callId to payload)
             }
             "accept"->if(callId==activeCallId)callStatus="تماس پذیرفته شد؛ در حال اتصال…"
             "reject"->if(callId==activeCallId){callStatus="تماس رد شد.";endCall(false)}
@@ -368,8 +368,8 @@ class MainActivity:ComponentActivity(){
                 {_,sdp->sendCallSignal("answer",JSONObject().put("sdp",sdp))},
                 {error->runOnUiThread{callStatus="پاسخ به تماس ناموفق بود: "+error}}
             )
-            pendingIce.forEach{callManager?.addRemoteIce(it)}
-            pendingIce.clear()
+            pendingIce.filter{it.first==activeCallId}.forEach{callManager?.addRemoteIce(it.second)}
+            pendingIce.removeAll{it.first==activeCallId}
             callStatus="در حال اتصال تماس…"
         }catch(e:Exception){callStatus=e.message?:"راه‌اندازی تماس ناموفق بود"}
     }
