@@ -347,6 +347,14 @@ class SupabaseApi {
         return members
     }
 
+    fun setGroupMemberRole(s:IopoSession,chatId:String,userId:String,role:String){
+        require(role=="admin"||role=="member"){"نقش نامعتبر است."}
+        val chat=URLEncoder.encode("eq.$chatId","UTF-8")
+        val user=URLEncoder.encode("eq.$userId","UTF-8")
+        call("PATCH","/rest/v1/chat_members?chat_id=$chat&user_id=$user",s.accessToken,
+            JSONObject().put("role",role),"return=minimal")
+    }
+
     fun removeGroupMember(s:IopoSession,chatId:String,userId:String){
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
         val user=URLEncoder.encode("eq.$userId","UTF-8")
