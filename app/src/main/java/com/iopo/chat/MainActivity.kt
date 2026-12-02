@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.concurrent.Executors
+import java.io.File
 
 private val Purple=Color(0xFF7138C8)
 private val Pale=Color(0xFFF3ECFC)
@@ -572,6 +573,7 @@ class MainActivity:ComponentActivity(){
             try{
                 val url=api.signedAttachmentUrl(s,path)
                 val safeName=item.body.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"iopo-file"}
+                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"IOPO").mkdirs()
                 val request=DownloadManager.Request(Uri.parse(url))
                     .setTitle(safeName).setDescription("دانلود از گفتگوی IOPO")
                     .setMimeType(item.mimeType?: "application/octet-stream")
