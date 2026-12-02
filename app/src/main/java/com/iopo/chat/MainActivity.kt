@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
@@ -850,6 +853,31 @@ private fun MenuView(
     }
 }
 
+@Composable
+private fun ProfileEditView(
+    currentName:String,avatarUrl:String,status:String,busy:Boolean,
+    onSave:(String)->Unit,onAvatar:(Uri)->Unit,onBack:()->Unit
+){
+    var name by remember(currentName){mutableStateOf(currentName)}
+    val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onAvatar)}
+    Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
+            Text("پروفایل من",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        }
+        Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            if(avatarUrl.isNotBlank())AsyncImage(model=avatarUrl,contentDescription="عکس پروفایل",modifier=Modifier.size(104.dp).clip(CircleShape))
+            else Surface(Modifier.size(104.dp),shape=CircleShape,color=Pale){Box(contentAlignment=Alignment.Center){Text(name.take(1).ifBlank{"I"},fontSize=38.sp,color=Purple,fontWeight=FontWeight.Bold)}}
+            TextButton(onClick={imagePicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy){Text("تغییر عکس پروفایل")}
+            Spacer(Modifier.height(18.dp))
+            OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("نام نمایشی")},singleLine=true)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick={onSave(name)},enabled=!busy&&name.trim().length in 2..40,modifier=Modifier.fillMaxWidth()){Text("ذخیره تغییرات")}
+            StatusLine(if(busy)"در حال ذخیره…" else status)
+            Text("عکس فقط برای پروفایل عمومی استفاده می‌شود. از بارگذاری اطلاعات خصوصی خودداری کن.",fontSize=12.sp,color=Color.Gray)
+        }
+    }
+}
 @Composable
 private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=true,onClick:()->Unit){
     Card(Modifier.fillMaxWidth().clickable(enabled=enabled,onClick=onClick),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
