@@ -204,7 +204,12 @@ class MainActivity:ComponentActivity(){
         worker.execute{
             try{
                 val s=api.callback(uri.toString());store.save(s)
-                runOnUiThread{session=s;status=if(s.emailVerified)"ایمیل تأیید شد و ورود انجام شد." else "ورود انجام شد؛ ایمیل هنوز تأیید نشده است.";loadAccount(s)}
+                val callbackType=uri.getQueryParameter("type") ?: uri.fragment?.split("&")?.firstOrNull{it.startsWith("type=")}?.substringAfter("=")
+                runOnUiThread{
+                    session=s
+                    status=if(callbackType=="email_change")"ایمیل جدید با موفقیت تأیید شد." else if(s.emailVerified)"ایمیل تأیید شد و ورود انجام شد." else "ورود انجام شد؛ ایمیل هنوز تأیید نشده است."
+                    loadAccount(s)
+                }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ورود ناموفق بود"}}
         }
     }
