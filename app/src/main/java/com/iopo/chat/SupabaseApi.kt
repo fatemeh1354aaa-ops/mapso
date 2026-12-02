@@ -422,8 +422,11 @@ class SupabaseApi {
     fun touchDevice(s:IopoSession,deviceId:String):Boolean = call("POST","/rest/v1/rpc/touch_iopo_device",s.accessToken,JSONObject().put("p_device_id",deviceId)).trim()=="true"
     fun deviceSessions(s:IopoSession):List<IopoDeviceSession>{
         val uid=URLEncoder.encode("eq."+s.userId,"UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/device_sessions?select=device_id,device_name,created_at,last_seen_at,is_primary,revoked_at&user_id="+uid+"&revoked_at=is.null&order=created_at.asc",s.accessToken))
+        val rows=JSONArray(call("GET","/rest/v1/device_sessions?select=device_id,device_name,created_at,last_seen_at,is_primary,revoked_at,is_active&user_id="+uid+"&revoked_at=is.null&is_active=eq.true&order=created_at.asc",s.accessToken))
         return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoDeviceSession(x.getString("device_id"),x.optString("device_name"),x.optString("created_at"),x.optString("last_seen_at"),x.optBoolean("is_primary"))}
+    }
+    fun logoutDevice(s:IopoSession,deviceId:String){
+        call("POST","/rest/v1/rpc/logout_iopo_device",s.accessToken,JSONObject().put("p_device_id",deviceId))
     }
     fun revokeDevice(s:IopoSession,currentDeviceId:String,targetDeviceId:String){
         call("POST","/rest/v1/rpc/revoke_iopo_device",s.accessToken,JSONObject().put("p_current_device",currentDeviceId).put("p_target_device",targetDeviceId))
