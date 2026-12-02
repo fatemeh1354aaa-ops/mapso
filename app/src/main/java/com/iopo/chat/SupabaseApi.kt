@@ -94,6 +94,26 @@ class SupabaseApi {
         return IopoChat(id,x.optString("title",title),"group")
     }
 
+
+    fun createDirectChat(s:IopoSession,username:String):IopoChat{
+        val user=URLEncoder.encode("eq.${username.trim().lowercase()}","UTF-8")
+        val found=JSONArray(call("GET","/rest/v1/profiles?select=id,display_name&username=$user&limit=1",s.accessToken))
+        if(found.length()==0) error("این نام کاربری پیدا نشد.")
+        val target=found.getJSONObject(0)
+        val targetId=target.getString("id")
+        if(targetId==s.userId) error("نمی‌توانی با حساب خودت گفتگو بسازی.")
+        val title=target.optString("display_name").ifBlank{"گفتگوی خصوصی"}
+        val row=JSONArray(call("POST","/rest/v1/chats?select=id,title,chat_type",s.accessToken,
+            JSONObject().put("chat_type","direct").put("created_by",s.userId).put("title",title).put("visibility","private"),
+            "return=representation")).getJSONObject(0)
+        val chatId=row.getString("id")
+        call("POST","/rest/v1/chat_members",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("user_id",s.userId).put("role","owner"),"return=minimal")
+        call("POST","/rest/v1/chat_members",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("user_id",targetId).put("role","member"),"return=minimal")
+        return IopoChat(chatId,title,"direct")
+    }
+
     fun messages(s:IopoSession,chatId:String):List<IopoMessage>{
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body&chat_id=$chat&order=created_at.asc&limit=100",s.accessToken))
