@@ -50,6 +50,7 @@ class SupabaseRealtime(
         if (stopped.get() || !reconnectScheduled.compareAndSet(false, true)) return
         joined = false
         heartbeatTask?.cancel(false)
+        socket?.close(1012, "reconnecting")
         onStatus("ارتباط لحظه‌ای قطع شد؛ تلاش دوباره…")
         try {
             scheduler.schedule({
