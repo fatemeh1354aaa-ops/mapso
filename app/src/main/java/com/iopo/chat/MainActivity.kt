@@ -120,7 +120,7 @@ class MainActivity:ComponentActivity(){
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
-                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
+                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
@@ -279,10 +279,14 @@ class MainActivity:ComponentActivity(){
         worker.execute{try{api.deleteMessage(s,item.id);val chat=active?:return@execute;val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام برای همه حذف شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"حذف پیام ناموفق بود"}}}
     }
     private fun setReplyTarget(item:IopoMessage){replyTarget=if(item.id.isBlank())null else item}
-    private fun forwardMessage(item:IopoMessage){
-        val s=session?:return;val chat=active?:return
+    private fun forwardMessage(item:IopoMessage,target:IopoChat){
+        val s=session?:return
         if(item.type!="text"||item.deleted)return
-        worker.execute{try{api.send(s,chat.id,"↪ پیام هدایت‌شده:\n"+item.body);val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام هدایت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"هدایت پیام ناموفق بود"}}}
+        worker.execute{try{
+            api.send(s,target.id,"↪ پیام هدایت‌شده:\n"+item.body)
+            val rows=if(active?.id==target.id)api.messages(s,target.id) else null
+            runOnUiThread{if(rows!=null)messages=rows;status="پیام به «"+target.title+"» هدایت شد."}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"هدایت پیام ناموفق بود"}}}
     }
     private fun loadGroupMembers(){
         val s=session?:return;val chat=active?:return
@@ -905,11 +909,11 @@ private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=
 }
 @Composable
 private fun ChatView(
-    chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,
+    chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
-    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage)->Unit,
+    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
     groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit
 ){
@@ -919,6 +923,7 @@ private fun ChatView(
     var groupDialog by remember{mutableStateOf(false)}
     var memberUsername by remember{mutableStateOf("")}
     var reportDialog by remember{mutableStateOf(false)}
+    var forwardingItem by remember{mutableStateOf<IopoMessage?>(null)}
     var reportDetails by remember{mutableStateOf("")}
     var reportReason by remember{mutableStateOf("رفتار نامناسب")}
 
@@ -986,7 +991,7 @@ private fun ChatView(
                         IconButton(onClick={menuExpanded=true}){Text("⋮",color=Purple,fontSize=20.sp)}
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
                             DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
-                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick={menuExpanded=false;onForward(item)})
+                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick={menuExpanded=false;forwardingItem=item})
                             if(item.senderId==myId&&!item.deleted){
                                 DropdownMenuItem(text={Text("ویرایش")},onClick={menuExpanded=false;editing=item;editDraft=item.body})
                                 DropdownMenuItem(text={Text("حذف برای همه")},onClick={menuExpanded=false;onDelete(item)})
