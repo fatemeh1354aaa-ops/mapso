@@ -543,7 +543,8 @@ private fun CallView(
                             manager.attachRemoteRenderer(this)
                         }
                     },
-                    modifier=Modifier.fillMaxSize()
+                    modifier=Modifier.fillMaxSize(),
+                    onRelease={it.release()}
                 )
                 AndroidView(
                     factory={context->
@@ -554,7 +555,8 @@ private fun CallView(
                             manager.attachLocalRenderer(this)
                         }
                     },
-                    modifier=Modifier.align(Alignment.TopEnd).padding(12.dp).size(width=112.dp,height=158.dp)
+                    modifier=Modifier.align(Alignment.TopEnd).padding(12.dp).size(width=112.dp,height=158.dp),
+                    onRelease={it.release()}
                 )
             }else{
                 Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
