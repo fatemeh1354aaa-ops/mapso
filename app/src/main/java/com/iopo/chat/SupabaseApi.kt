@@ -159,13 +159,8 @@ class SupabaseApi {
     }
 
     fun markChatRead(s:IopoSession,chatId:String){
-        val chat=URLEncoder.encode("eq."+chatId,"UTF-8")
-        val sender=URLEncoder.encode("neq."+s.userId,"UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/messages?select=id&chat_id="+chat+"&sender_id="+sender+"&deleted_for_everyone_at=is.null&limit=200",s.accessToken))
-        for(i in 0 until rows.length()){
-            val id=rows.getJSONObject(i).getString("id")
-            call("POST","/rest/v1/message_reads?on_conflict=message_id,user_id",s.accessToken,JSONObject().put("message_id",id).put("user_id",s.userId),"resolution=ignore-duplicates,return=minimal")
-        }
+        call("POST","/rest/v1/rpc/mark_chat_read",s.accessToken,
+            JSONObject().put("p_chat_id",chatId))
     }
 
     private fun encodedPath(path:String)=path.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
