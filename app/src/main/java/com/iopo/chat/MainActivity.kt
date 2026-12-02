@@ -119,10 +119,11 @@ class MainActivity:ComponentActivity(){
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
-                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,replyTarget,
+                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
-                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,
-                            ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage)
+                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,replyTarget,
+                            ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
+                            ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
@@ -259,8 +260,9 @@ class MainActivity:ComponentActivity(){
         if(text.isBlank())return
         busy=true
         worker.execute{
-            try{api.send(s,chat.id,text.trim(),replyTarget?.id);val rows=api.messages(s,chat.id)
-                runOnUiThread{messages=rows;busy=false;status=""}}
+            val reply=replyTarget
+            try{api.send(s,chat.id,text.trim(),reply?.id);val rows=api.messages(s,chat.id)
+                runOnUiThread{messages=rows;replyTarget=null;busy=false;status=""}}
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال پیام ناموفق بود"}}
         }
     }
@@ -895,9 +897,17 @@ private fun ChatView(
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
-    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage)->Unit
+    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage)->Unit,
+    onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit
 ){
     var draft by remember{mutableStateOf("")}
+    var chatMenu by remember{mutableStateOf(false)}
+    var memberDialog by remember{mutableStateOf(false)}
+    var memberUsername by remember{mutableStateOf("")}
+    var reportDialog by remember{mutableStateOf(false)}
+    var reportDetails by remember{mutableStateOf("")}
+    var reportReason by remember{mutableStateOf("رفتار نامناسب")}
+
     var searchQuery by remember{mutableStateOf("")}
     var editing by remember{mutableStateOf<IopoMessage?>(null)}
     var editDraft by remember{mutableStateOf("")}
@@ -918,6 +928,17 @@ private fun ChatView(
             if(chat.type=="direct"){
                 IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی دونفره",tint=Color.White)}
                 IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری دونفره",tint=Color.White)}
+            }
+            Box{
+                IconButton(onClick={chatMenu=true}){Text("⋮",color=Color.White,fontSize=22.sp)}
+                DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
+                    if(chat.type=="group"){
+                        DropdownMenuItem(text={Text("افزودن عضو")},onClick={chatMenu=false;memberDialog=true})
+                    }else{
+                        DropdownMenuItem(text={Text("گزارش کاربر")},onClick={chatMenu=false;reportDialog=true})
+                        DropdownMenuItem(text={Text("مسدود کردن کاربر")},onClick={chatMenu=false;onBlockPeer()})
+                    }
+                }
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
@@ -984,6 +1005,29 @@ private fun ChatView(
             text={OutlinedTextField(editDraft,{editDraft=it},label={Text("متن پیام")})},
             confirmButton={TextButton(onClick={editing?.let{onEdit(it,editDraft)};editing=null}){Text("ذخیره")}},
             dismissButton={TextButton(onClick={editing=null}){Text("لغو")}}
+        )
+    }
+    if(memberDialog){
+        AlertDialog(
+            onDismissRequest={memberDialog=false},
+            title={Text("افزودن عضو به گروه")},
+            text={OutlinedTextField(memberUsername,{memberUsername=it},singleLine=true,label={Text("نام کاربری")})},
+            confirmButton={TextButton(onClick={onAddGroupMember(memberUsername);memberUsername="";memberDialog=false}){Text("افزودن")}},
+            dismissButton={TextButton(onClick={memberDialog=false}){Text("لغو")}}
+        )
+    }
+    if(reportDialog){
+        AlertDialog(
+            onDismissRequest={reportDialog=false},
+            title={Text("گزارش کاربر")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    OutlinedTextField(reportReason,{reportReason=it},singleLine=true,label={Text("دلیل گزارش")})
+                    OutlinedTextField(reportDetails,{reportDetails=it},label={Text("توضیحات (اختیاری)")},minLines=2)
+                }
+            },
+            confirmButton={TextButton(onClick={onReportPeer(reportReason,reportDetails);reportDetails="";reportDialog=false}){Text("ارسال گزارش")}},
+            dismissButton={TextButton(onClick={reportDialog=false}){Text("لغو")}}
         )
     }
 }
