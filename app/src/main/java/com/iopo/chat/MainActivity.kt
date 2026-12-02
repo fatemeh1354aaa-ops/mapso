@@ -277,6 +277,7 @@ class MainActivity:ComponentActivity(){
                 val current=active?.id
                 worker.execute{
                     try{
+                        if(current!=null && active?.type=="direct")api.markChatRead(s,current)
                         val latestMessages=if(current!=null)api.messages(s,current) else null
                         val latestNotifications=api.notifications(s)
                         runOnUiThread{
