@@ -124,7 +124,7 @@ class MainActivity:ComponentActivity(){
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::setReplyTarget,::forwardMessage,
-                            ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,groupMemberItems,::loadGroupMembers,::removeGroupMember)
+                            ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},::openChat,::newGroup,::newDirect,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
@@ -294,6 +294,11 @@ class MainActivity:ComponentActivity(){
         worker.execute{try{val rows=api.groupMembers(s,chat.id);runOnUiThread{groupMemberItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت اعضای گروه ناموفق بود"}}}
     }
 
+    private fun setGroupMemberRole(userId:String,role:String){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="group"||userId==s.userId)return
+        worker.execute{try{api.setGroupMemberRole(s,chat.id,userId,role);val rows=api.groupMembers(s,chat.id);runOnUiThread{groupMemberItems=rows;status="نقش عضو به‌روزرسانی شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"تغییر نقش ناموفق بود"}}}
+    }
     private fun removeGroupMember(userId:String){
         val s=session?:return;val chat=active?:return
         if(chat.type!="group"||userId==s.userId)return
@@ -915,7 +920,7 @@ private fun ChatView(
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
-    groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit
+    groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit
 ){
     var draft by remember{mutableStateOf("")}
     var chatMenu by remember{mutableStateOf(false)}
@@ -1080,8 +1085,13 @@ private fun ChatView(
                                 Text(member.displayName.ifBlank{member.username},fontWeight=FontWeight.SemiBold)
                                 Text("@"+member.username+" · "+member.role,fontSize=11.sp,color=Color.Gray)
                             }
-                            if(canManage&&member.userId!=myId){
-                                TextButton(onClick={onRemoveGroupMember(member.userId)}){Text("حذف")}
+                            if(canManage&&member.userId!=myId&&member.role!="owner"){
+                                Column(horizontalAlignment=Alignment.End){
+                                    TextButton(onClick={onSetGroupMemberRole(member.userId,if(member.role=="admin")"member" else "admin")}){
+                                        Text(if(member.role=="admin")"برداشتن مدیریت" else "مدیر کردن")
+                                    }
+                                    TextButton(onClick={onRemoveGroupMember(member.userId)){Text("حذف")}
+                                }
                             }
                         }
                     }
