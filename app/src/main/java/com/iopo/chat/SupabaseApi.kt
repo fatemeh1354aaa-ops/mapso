@@ -54,7 +54,9 @@ class SupabaseApi {
             val a=p.split("=",limit=2)
             if(a.size==2) values[java.net.URLDecoder.decode(a[0],"UTF-8")]=java.net.URLDecoder.decode(a[1],"UTF-8")
         }
-        val access=values["access_token"] ?: error("لینک ورود کامل نشد. دوباره لینک ورود بگیر.")
+        val authError=values["error_description"] ?: values["error"]
+        if(!authError.isNullOrBlank()) error(java.net.URLDecoder.decode(authError.replace("+","%2B"),"UTF-8"))
+        val access=values["access_token"] ?: error("لینک کامل نبود یا منقضی شده است. دوباره لینک تأیید بگیر.")
         val refresh=values["refresh_token"] ?: error("توکن نشست دریافت نشد.")
         val user=JSONObject(call("GET","/auth/v1/user",access))
         return IopoSession(access,refresh,user.getString("id"),user.optString("email").takeIf{it.isNotBlank()},!user.optString("email_confirmed_at").isNullOrBlank(),user.optString("new_email").takeIf{it.isNotBlank()})
