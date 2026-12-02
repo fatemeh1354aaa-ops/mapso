@@ -1325,9 +1325,9 @@ private fun ChatView(
                                 else -> {
                                     Text(item.body)
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
-                                    if(item.senderId==myId)Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
                                 }
                             }
+                            if(item.senderId==myId)Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
                         }
                     }
                     var menuExpanded by remember(item.id){mutableStateOf(false)}
