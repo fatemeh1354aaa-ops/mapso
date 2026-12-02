@@ -831,7 +831,7 @@ private fun ChatView(
     var searchQuery by remember{mutableStateOf("")}
     var editing by remember{mutableStateOf<IopoMessage?>(null)}
     var editDraft by remember{mutableStateOf("")}
-    val visibleItems=if(searchQuery.isBlank())items else items.filter{it.body.contains(searchQuery,true)}
+    val visibleItems=if(searchQuery.trim().isEmpty())items else items.filter{it.body.contains(searchQuery.trim(),true)}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         uri?.let(onUpload)
     }
@@ -880,10 +880,10 @@ private fun ChatView(
                         IconButton(onClick={menuExpanded=true}){Text("⋮",color=Purple,fontSize=20.sp)}
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
                             DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
-                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick=menuExpanded=false;onForward(item))
+                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick={menuExpanded=false;onForward(item)})
                             if(item.senderId==myId&&!item.deleted){
-                                DropdownMenuItem(text={Text("ویرایش")},onClick=menuExpanded=false;editing=item;editDraft=item.body)
-                                DropdownMenuItem(text={Text("حذف برای همه")},onClick=menuExpanded=false;onDelete(item))
+                                DropdownMenuItem(text={Text("ویرایش")},onClick={menuExpanded=false;editing=item;editDraft=item.body})
+                                DropdownMenuItem(text={Text("حذف برای همه")},onClick={menuExpanded=false;onDelete(item)})
                             }
                         }
                     }
