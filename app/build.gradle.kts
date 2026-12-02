@@ -1,3 +1,9 @@
+val iopoTurnUrl = providers.gradleProperty("IOPO_TURN_URL").orElse("").get()
+val iopoTurnUsername = providers.gradleProperty("IOPO_TURN_USERNAME").orElse("").get()
+val iopoTurnCredential = providers.gradleProperty("IOPO_TURN_CREDENTIAL").orElse("").get()
+fun quoteBuildConfig(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -18,6 +24,9 @@ android {
         // Supabase publishable key is designed for client apps; RLS protects the database.
         buildConfigField("String", "SUPABASE_URL", "\"https://dcbktdqopxxmsiwnnagx.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable__-dZ-kdJPhyEzTD-zbRpew_9X6Tx7JD\"")
+        buildConfigField("String", "TURN_URL", quoteBuildConfig(iopoTurnUrl))
+        buildConfigField("String", "TURN_USERNAME", quoteBuildConfig(iopoTurnUsername))
+        buildConfigField("String", "TURN_CREDENTIAL", quoteBuildConfig(iopoTurnCredential))
     }
 
     buildFeatures {
