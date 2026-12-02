@@ -151,6 +151,8 @@ class MainActivity:ComponentActivity(){
                         )
                         busy && session==null -> CenterText("در حال اتصال به IOPO...")
                         session==null -> LoginView(status,busy,::sendLink)
+                        busy && session!=null && !session!!.emailVerified -> CenterText("در حال بررسی تأیید ایمیل…")
+                        session!=null && !session!!.emailVerified -> EmailVerificationView(session!!.email.orEmpty(),status,busy,::resendEmailVerification,::logout)
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
@@ -1037,6 +1039,26 @@ private fun LoginView(status:String,busy:Boolean,onSend:(String)->Unit){
             Text(if(busy)"در حال ارسال..." else "ارسال لینک ورود")
         }
         StatusLine(status)
+    }
+}
+
+@Composable
+private fun EmailVerificationView(email:String,status:String,busy:Boolean,onResend:()->Unit,onLogout:()->Unit){
+    Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+        Text("IOPO",color=Purple,fontWeight=FontWeight.Bold,fontSize=20.sp)
+        Spacer(Modifier.height(18.dp))
+        Text("تأیید ایمیل",fontSize=25.sp,fontWeight=FontWeight.Bold)
+        Text("برای ادامه استفاده از IOPO باید ایمیلت تأیید شود.",color=Color.Gray)
+        Spacer(Modifier.height(12.dp))
+        Text(email,fontWeight=FontWeight.SemiBold,color=Purple)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick=onResend,enabled=!busy,modifier=Modifier.fillMaxWidth()){
+            Text(if(busy)"در حال ارسال…" else "ارسال دوباره لینک تأیید")
+        }
+        Text("صندوق ورودی و پوشه هرزنامه را بررسی کن. بعد از زدن لینک، به برنامه برمی‌گردی.",fontSize=12.sp,color=Color.Gray)
+        StatusLine(status)
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick=onLogout){Text("خروج از حساب")}
     }
 }
 
