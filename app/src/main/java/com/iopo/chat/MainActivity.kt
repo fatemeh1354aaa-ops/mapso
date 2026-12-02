@@ -118,6 +118,7 @@ class MainActivity:ComponentActivity(){
             worker.execute{
                 try{
                     if(!api.touchDevice(current,localDeviceId)){
+                        rotateLocalDeviceId()
                         runOnUiThread{status="این دستگاه از نشست‌های فعال خارج شده است.";logout()}
                         return@execute
                     }
@@ -226,6 +227,7 @@ class MainActivity:ComponentActivity(){
             try{
                 val device=api.registerDevice(s,localDeviceId,(Build.MANUFACTURER+" "+Build.MODEL).trim().take(100))
                 if(!device.optBoolean("allowed",false)){
+                    rotateLocalDeviceId()
                     store.clear()
                     runOnUiThread{session=null;profileOk=false;busy=false;status="این دستگاه از حساب خارج شده است؛ دوباره وارد شو."}
                     return@execute
@@ -329,6 +331,12 @@ class MainActivity:ComponentActivity(){
                 }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
+    }
+
+    private fun rotateLocalDeviceId(){
+        val fresh=java.util.UUID.randomUUID().toString()
+        localDeviceId=fresh
+        getSharedPreferences("iopo_device",MODE_PRIVATE).edit().putString("id",fresh).apply()
     }
 
     private fun startPresenceHeartbeat(){
@@ -975,8 +983,10 @@ class MainActivity:ComponentActivity(){
                 try{
                     val current=session?:return@execute
                     val allowed=api.touchDevice(current,localDeviceId)
-                    if(!allowed)runOnUiThread{status="این دستگاه از نشست‌های فعال خارج شده است.";logout()}
-                    else{
+                    if(!allowed){
+                        rotateLocalDeviceId()
+                        runOnUiThread{status="این دستگاه از نشست‌های فعال خارج شده است.";logout()}
+                    }else{
                         api.setPresence(current,true)
                         runOnUiThread{startPresenceHeartbeat()}
                     }
