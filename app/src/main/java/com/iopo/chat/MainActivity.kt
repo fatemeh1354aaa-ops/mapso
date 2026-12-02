@@ -84,7 +84,7 @@ class MainActivity:ComponentActivity(){
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,
                             {stopRealtime();active=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall)
-                        else -> ChatsView(chats,status,busy,::openChat,::newGroup,::logout)
+                        else -> ChatsView(chats,status,busy,::openChat,::newGroup,::newDirect,::logout)
                     }
                     incomingCall?.let { invite ->
                         AlertDialog(
@@ -218,6 +218,20 @@ class MainActivity:ComponentActivity(){
         }
     }
 
+
+
+    private fun newDirect(username:String){
+        val s=session?:return
+        if(username.isBlank())return
+        busy=true
+        worker.execute{
+            try{
+                val chat=api.createDirectChat(s,username)
+                val list=api.chats(s)
+                runOnUiThread{chats=list;busy=false;openChat(chat)}
+            }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ساخت گفتگوی خصوصی ناموفق بود"}}
+        }
+    }
 
     private fun startAudioCall(){ requestCallPermissions(false,false) }
     private fun startVideoCall(){ requestCallPermissions(true,false) }
@@ -434,9 +448,10 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)
 @Composable
 private fun ChatsView(
     chats:List<IopoChat>,status:String,busy:Boolean,
-    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onLogout:()->Unit
+    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,onLogout:()->Unit
 ){
     var title by remember{mutableStateOf("")}
+    var username by remember{mutableStateOf("")}
     Column(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
             Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold)
@@ -446,6 +461,11 @@ private fun ChatsView(
             OutlinedTextField(title,{title=it},Modifier.weight(1f),label={Text("نام گروه جدید")},singleLine=true)
             Spacer(Modifier.width(8.dp))
             Button(onClick={onCreate(title);title=""},enabled=!busy&&title.isNotBlank()){Text("ساخت گروه")}
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+            OutlinedTextField(username,{username=it},Modifier.weight(1f),label={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true)
+            Spacer(Modifier.width(8.dp))
+            Button(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Text("گفتگو")}
         }
         if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه بساز.",Modifier.padding(18.dp),color=Color.Gray)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
