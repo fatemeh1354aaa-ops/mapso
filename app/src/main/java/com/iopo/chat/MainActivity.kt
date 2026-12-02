@@ -85,6 +85,9 @@ class MainActivity:ComponentActivity(){
     private var settingsScreen by mutableStateOf(false)
     private var notificationsScreen by mutableStateOf(false)
     private var menuScreen by mutableStateOf(false)
+    private var profileScreen by mutableStateOf(false)
+    private var profileName by mutableStateOf("")
+    private var profileAvatar by mutableStateOf("")
     private var notificationItems by mutableStateOf<List<IopoNotification>>(emptyList())
     private var pendingLocationPermission=false
 
@@ -111,7 +114,8 @@ class MainActivity:ComponentActivity(){
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,::updateSettings,{settingsScreen=false})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
-                        menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{logout()})
+                        menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
+                        profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,replyTarget,
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::openLocationMessage,
@@ -273,6 +277,43 @@ class MainActivity:ComponentActivity(){
         val s=session?:return;val chat=active?:return
         if(item.type!="text"||item.deleted)return
         worker.execute{try{api.send(s,chat.id,"↪ پیام هدایت‌شده:\n"+item.body);val rows=api.messages(s,chat.id);runOnUiThread{messages=rows;status="پیام هدایت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"هدایت پیام ناموفق بود"}}}
+    }
+    private fun addGroupMember(username:String){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="group")return
+        worker.execute{try{api.addGroupMember(s,chat.id,username);runOnUiThread{status="عضو به گروه اضافه شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"افزودن عضو ناموفق بود"}}}
+    }
+
+    private fun blockCurrentPeer(){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="direct")return
+        worker.execute{try{val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}?:error("عضو گفتگو پیدا نشد.");api.blockUser(s,peer);runOnUiThread{status="کاربر مسدود شد.";active=null;startRealtime(null)}}catch(e:Exception){runOnUiThread{status=e.message?:"مسدودسازی ناموفق بود"}}}
+    }
+
+    private fun reportCurrentPeer(reason:String,details:String){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="direct")return
+        worker.execute{try{val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}?:error("عضو گفتگو پیدا نشد.");api.reportUser(s,peer,reason,details);runOnUiThread{status="گزارش ارسال شد؛ ممنون که اطلاع دادی."}}catch(e:Exception){runOnUiThread{status=e.message?:"ارسال گزارش ناموفق بود"}}}
+    }
+
+    private fun openProfile(){
+        val s=session?:return;busy=true
+        worker.execute{try{val p=api.profile(s);runOnUiThread{profileName=p.first;profileAvatar=p.second;profileScreen=true;menuScreen=false;busy=false}}catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پروفایل ناموفق بود"}}}
+    }
+
+    private fun saveProfileName(name:String){
+        val s=session?:return;busy=true
+        worker.execute{try{api.updateProfile(s,name);runOnUiThread{profileName=name.trim();busy=false;status="پروفایل ذخیره شد."}}catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره پروفایل ناموفق بود"}}}
+    }
+
+    private fun uploadAvatarFromUri(uri:Uri){
+        val s=session?:return;busy=true
+        worker.execute{try{
+            val mime=contentResolver.getType(uri)?: "image/jpeg"
+            val bytes=contentResolver.openInputStream(uri)?.use{it.readBytes()}?:error("خواندن تصویر ناموفق بود.")
+            val url=api.uploadAvatar(s,"avatar",mime,bytes)
+            runOnUiThread{profileAvatar=url;busy=false;status="عکس پروفایل به‌روزرسانی شد."}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"بارگذاری عکس ناموفق بود"}}}
     }
     private fun newGroup(title:String){
         val s=session?:return
@@ -773,7 +814,7 @@ private fun ChatsView(
 @Composable
 private fun MenuView(
     email:String,chatCount:Int,onBack:()->Unit,onSettings:()->Unit,
-    onNotifications:()->Unit,onLogout:()->Unit
+    onNotifications:()->Unit,onProfile:()->Unit,onLogout:()->Unit
 ){
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(18.dp),verticalAlignment=Alignment.CenterVertically){
@@ -792,6 +833,7 @@ private fun MenuView(
                     }
                 }
             }
+            item { MenuEntry("👤","پروفایل من","نام نمایشی و عکس پروفایل"){onProfile()} }
             item { MenuEntry("⚙️","تنظیمات","ظاهر و حریم خصوصی"){onSettings()} }
             item { MenuEntry("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید"){onNotifications()} }
             item { MenuEntry("✨","فضای قابلیت‌های آینده","این بخش فعلاً آمادهٔ شخصی‌سازی است",enabled=false){} }
