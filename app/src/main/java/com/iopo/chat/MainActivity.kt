@@ -1157,6 +1157,7 @@ private fun SettingsView(
     var newPin by remember{mutableStateOf("")}
     var confirmPin by remember{mutableStateOf("")}
     var phoneInput by remember(phone){mutableStateOf(phone)}
+    var localStatus by remember{mutableStateOf("")}
     var batterySave by remember{mutableStateOf(false)}
     var chatFolders by remember{mutableStateOf(true)}
     var autoDownload by remember{mutableStateOf(false)}
@@ -1214,7 +1215,7 @@ private fun SettingsView(
                         }
                     }
                 }
-                item{StatusLine(if(busy)"در حال ذخیره…" else status)}
+                item{StatusLine(if(busy)"در حال ذخیره…" else localStatus.ifBlank{status})}
             }
         }else{
             when(page){
@@ -1239,9 +1240,9 @@ private fun SettingsView(
                         OutlinedTextField(newPin,{newPin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("رمز ۶ رقمی")},singleLine=true)
                         OutlinedTextField(confirmPin,{confirmPin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("تکرار رمز")},singleLine=true)
                         Button(onClick={
-                            if(newPin.length!=6)status="رمز باید ۶ رقم باشد."
-                            else if(newPin!=confirmPin)status="دو رمز یکسان نیستند."
-                            else try{securityStore.setPin(newPin);newPin="";confirmPin="";unlocked=true;status="قفل محلی تنظیمات فعال شد."}catch(e:Exception){status=e.message?:"ذخیره رمز ناموفق بود"}
+                            if(newPin.length!=6)localStatus="رمز باید ۶ رقم باشد."
+                            else if(newPin!=confirmPin)localStatus="دو رمز یکسان نیستند."
+                            else try{securityStore.setPin(newPin);newPin="";confirmPin="";unlocked=true;localStatus="قفل محلی تنظیمات فعال شد."}catch(e:Exception){localStatus=e.message?:"ذخیره رمز ناموفق بود"}
                         },modifier=Modifier.fillMaxWidth()){Text("فعال‌کردن رمز دوم")}
                     }
                 }
