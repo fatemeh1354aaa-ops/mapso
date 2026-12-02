@@ -9,7 +9,7 @@ import java.net.URLEncoder
 
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?)
 data class IopoChat(val id:String,val title:String,val type:String)
-data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null)
+data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false)
 data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false)
 data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
 
@@ -118,12 +118,17 @@ class SupabaseApi {
 
     fun messages(s:IopoSession,chatId:String):List<IopoMessage>{
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,attachments(object_path,mime_type)&chat_id=$chat&order=created_at.asc&limit=100",s.accessToken))
+        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,reply:messages!messages_reply_to_id_fkey(body),attachments(object_path,mime_type)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
         return (0 until rows.length()).map{ index ->
             val x=rows.getJSONObject(index)
             val a=x.optJSONArray("attachments")?.optJSONObject(0)
-            IopoMessage(x.getString("id"),x.getString("sender_id"),x.optString("body"),
-                x.optString("message_type","text"),a?.optString("object_path"),a?.optString("mime_type"))
+            val reply=x.optJSONObject("reply")
+            IopoMessage(x.getString("id"),x.getString("sender_id"),
+                if(x.isNull("body")) "" else x.optString("body"),
+                x.optString("message_type","text"),a?.optString("object_path"),a?.optString("mime_type"),
+                x.optString("reply_to_id").takeIf{it.isNotBlank()},
+                reply?.optString("body")?.takeIf{it.isNotBlank()},
+                !x.isNull("edited_at"),!x.isNull("deleted_for_everyone_at"))
         }
     }
 
@@ -270,9 +275,76 @@ class SupabaseApi {
             JSONObject().put("p_call_id",callId))
     }
 
-    fun send(s:IopoSession,chatId:String,body:String){
-        call("POST","/rest/v1/messages",s.accessToken,
-            JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body).put("message_type","text"),
-            "return=minimal")
+    fun send(s:IopoSession,chatId:String,body:String,replyToId:String?=null){
+        val payload=JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body).put("message_type","text")
+        if(replyToId!=null)payload.put("reply_to_id",replyToId)
+        call("POST","/rest/v1/messages",s.accessToken,payload,"return=minimal")
+    }
+
+    fun editMessage(s:IopoSession,messageId:String,newBody:String){
+        val id=URLEncoder.encode("eq.$messageId","UTF-8")
+        call("PATCH","/rest/v1/messages?id=$id&sender_id=eq.\${s.userId}&deleted_for_everyone_at=is.null",s.accessToken,
+            JSONObject().put("body",newBody.trim()).put("edited_at",java.time.Instant.now().toString()),"return=minimal")
+    }
+
+    fun deleteMessage(s:IopoSession,messageId:String){
+        val id=URLEncoder.encode("eq.$messageId","UTF-8")
+        call("PATCH","/rest/v1/messages?id=$id&sender_id=eq.\${s.userId}&deleted_for_everyone_at=is.null",s.accessToken,
+            JSONObject().put("body",JSONObject.NULL).put("deleted_for_everyone_at",java.time.Instant.now().toString()),"return=minimal")
+    }
+
+    fun profile(s:IopoSession):Pair<String,String>{
+        val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/profiles?select=display_name,username,avatar_url&id=$uid&limit=1",s.accessToken))
+        if(rows.length()==0)error("پروفایل پیدا نشد.")
+        val row=rows.getJSONObject(0)
+        return row.optString("display_name") to row.optString("avatar_url")
+    }
+
+    fun updateProfile(s:IopoSession,displayName:String){
+        require(displayName.trim().length in 2..40){"نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد."}
+        val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        call("PATCH","/rest/v1/profiles?id=$uid",s.accessToken,
+            JSONObject().put("display_name",displayName.trim()),"return=minimal")
+    }
+
+    fun uploadAvatar(s:IopoSession,fileName:String,mimeType:String,bytes:ByteArray):String{
+        require(bytes.isNotEmpty() && bytes.size<=5*1024*1024){"تصویر باید حداکثر ۵ مگابایت باشد."}
+        require(mimeType in listOf("image/jpeg","image/png","image/webp")){"فقط JPG، PNG یا WebP مجاز است."}
+        val ext=when(mimeType){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
+        val path="\${s.userId}/\${java.util.UUID.randomUUID()}.$ext"
+        storageRequest("POST","object/iopo-avatars/\${encodedPath(path)}",s,bytes,mimeType)
+        val publicUrl="$base/storage/v1/object/public/iopo-avatars/$path"
+        val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        call("PATCH","/rest/v1/profiles?id=$uid",s.accessToken,
+            JSONObject().put("avatar_url",publicUrl),"return=minimal")
+        return publicUrl
+    }
+
+    fun addGroupMember(s:IopoSession,chatId:String,username:String){
+        val user=URLEncoder.encode("eq.\${username.trim().lowercase()}","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/profiles?select=id&username=$user&limit=1",s.accessToken))
+        if(rows.length()==0)error("این نام کاربری پیدا نشد.")
+        val target=rows.getJSONObject(0).getString("id")
+        if(target==s.userId)error("خودت از قبل عضو این گفتگو هستی.")
+        call("POST","/rest/v1/chat_members",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("user_id",target).put("role","member"),"return=minimal")
+    }
+
+    fun removeGroupMember(s:IopoSession,chatId:String,userId:String){
+        val chat=URLEncoder.encode("eq.$chatId","UTF-8")
+        val user=URLEncoder.encode("eq.$userId","UTF-8")
+        call("DELETE","/rest/v1/chat_members?chat_id=$chat&user_id=$user",s.accessToken)
+    }
+
+    fun blockUser(s:IopoSession,targetId:String){
+        call("POST","/rest/v1/user_blocks",s.accessToken,
+            JSONObject().put("blocker_id",s.userId).put("blocked_id",targetId),"resolution=ignore-duplicates,return=minimal")
+    }
+
+    fun reportUser(s:IopoSession,targetId:String,reason:String,details:String){
+        call("POST","/rest/v1/user_reports",s.accessToken,
+            JSONObject().put("reporter_id",s.userId).put("target_user_id",targetId)
+                .put("reason",reason.trim()).put("details",details.trim().take(1000)),"return=minimal")
     }
 }
