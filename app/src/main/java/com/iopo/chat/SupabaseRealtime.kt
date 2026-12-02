@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class SupabaseRealtime(
     private val session: IopoSession,
-    private val chatId: String,
+    private val chatId: String?,
     private val onMessagesChanged: () -> Unit,
     private val onCallSignal: (JSONObject) -> Unit,
     private val onStatus: (String) -> Unit
@@ -26,7 +26,7 @@ class SupabaseRealtime(
     private val stopped = AtomicBoolean(false)
     @Volatile private var socket: WebSocket? = null
     @Volatile private var joined = false
-    private val topic = "realtime:iopo-$chatId-${session.userId}"
+    private val topic = "realtime:iopo-${chatId ?: \"inbox\"}-${session.userId}"
     private val joinRef = "1"
     private var ref = 1
 
@@ -46,10 +46,12 @@ class SupabaseRealtime(
         override fun onOpen(webSocket: WebSocket, response: Response) {
             joined = false
             val changes = JSONArray()
-                .put(JSONObject().put("event", "INSERT").put("schema", "public")
+            if (chatId != null) {
+                changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
                     .put("table", "messages").put("filter", "chat_id=eq.$chatId"))
-                .put(JSONObject().put("event", "INSERT").put("schema", "public")
-                    .put("table", "call_signals").put("filter", "recipient_id=eq.${session.userId}"))
+            }
+            changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
+                .put("table", "call_signals").put("filter", "recipient_id=eq.${session.userId}"))
             val config = JSONObject()
                 .put("broadcast", JSONObject().put("ack", false).put("self", false))
                 .put("presence", JSONObject().put("enabled", false))
@@ -118,7 +120,7 @@ class SupabaseRealtime(
 
     private fun sendFrame(join: String?, messageRef: String, channel: String, event: String, payload: JSONObject) {
         val frame = JSONArray()
-            .put(join?.let { org.json.JSONStringer().value(it).toString() }?.let { org.json.JSONTokener(it).nextValue() })
+            .put(join ?: JSONObject.NULL)
             .put(messageRef)
             .put(channel)
             .put(event)
