@@ -309,7 +309,10 @@ class MainActivity:ComponentActivity(){
                     runOnUiThread{messages=emptyList();replyTarget=null;activePeerBlocked=true;busy=false;status="این کاربر را مسدود کرده‌ای؛ برای ادامه گفتگو از منو رفع مسدودی کن."}
                 }else{
                     val rows=api.messages(s,chat.id)
-                    runOnUiThread{messages=rows;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
+                    if(chat.type=="direct")api.markChatRead(s,chat.id)
+                    val refreshed=if(chat.type=="direct")api.messages(s,chat.id) else rows
+                    val presence=peer?.let{api.presence(s,it)}
+                    runOnUiThread{messages=refreshed;peerPresence=presence;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
                 }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
