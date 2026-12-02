@@ -910,11 +910,13 @@ private fun ChatView(
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage)->Unit,
-    onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit
+    onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
+    groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit
 ){
     var draft by remember{mutableStateOf("")}
     var chatMenu by remember{mutableStateOf(false)}
     var memberDialog by remember{mutableStateOf(false)}
+    var groupDialog by remember{mutableStateOf(false)}
     var memberUsername by remember{mutableStateOf("")}
     var reportDialog by remember{mutableStateOf(false)}
     var reportDetails by remember{mutableStateOf("")}
@@ -945,6 +947,7 @@ private fun ChatView(
                 IconButton(onClick={chatMenu=true}){Text("⋮",color=Color.White,fontSize=22.sp)}
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
                     if(chat.type=="group"){
+                        DropdownMenuItem(text={Text("اعضای گروه")},onClick={chatMenu=false;onLoadGroupMembers();groupDialog=true})
                         DropdownMenuItem(text={Text("افزودن عضو")},onClick={chatMenu=false;memberDialog=true})
                     }else{
                         DropdownMenuItem(text={Text("گزارش کاربر")},onClick={chatMenu=false;reportDialog=true})
