@@ -180,18 +180,25 @@ class SupabaseApi {
     }
 
     fun sendLocation(s:IopoSession,chatId:String,lat:Double,lon:Double,accuracy:Float?){
-        val body="$lat,$lon"
-        call("POST","/rest/v1/messages",s.accessToken,
-            JSONObject().put("chat_id",chatId).put("sender_id",s.userId)
-                .put("body",body).put("message_type","location"),"return=minimal")
         val expiry=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).apply{
             timeZone=java.util.TimeZone.getTimeZone("UTC")
         }.format(java.util.Date(System.currentTimeMillis()+30*60*1000L))
-        call("POST","/rest/v1/location_shares",s.accessToken,
+        val row=JSONArray(call("POST","/rest/v1/location_shares?select=id",s.accessToken,
             JSONObject().put("chat_id",chatId).put("user_id",s.userId)
                 .put("latitude",lat).put("longitude",lon)
                 .put("accuracy_m",accuracy?.toDouble()?:JSONObject.NULL)
-                .put("expires_at",expiry),"return=minimal")
+                .put("expires_at",expiry),"return=representation")).getJSONObject(0)
+        call("POST","/rest/v1/messages",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("sender_id",s.userId)
+                .put("body","share:"+row.getString("id")).put("message_type","location"),"return=minimal")
+    }
+
+    fun sharedLocation(s:IopoSession,shareId:String):Pair<Double,Double>{
+        val id=URLEncoder.encode("eq.$shareId","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/location_shares?select=latitude,longitude&id=$id&ended_at=is.null",s.accessToken))
+        if(rows.length()==0)error("این موقعیت منقضی شده یا دیگر در دسترس نیست.")
+        val row=rows.getJSONObject(0)
+        return row.getDouble("latitude") to row.getDouble("longitude")
     }
 
     fun getSettings(s:IopoSession):IopoSettings{
