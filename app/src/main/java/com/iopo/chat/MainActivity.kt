@@ -27,6 +27,11 @@ import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import org.webrtc.SurfaceViewRenderer
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -121,7 +126,6 @@ class MainActivity:ComponentActivity(){
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),::updateSettings,::updatePhone,::updateEmail,::revokeOtherSessions,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
-                        menuScreen -> MenuView(session?.email.orEmpty(),chats.size,{menuScreen=false},{settingsScreen=true},{loadNotifications()},{openProfile()},{logout()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,
                             {stopRealtime();active=null;replyTarget=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
@@ -132,6 +136,18 @@ class MainActivity:ComponentActivity(){
                         else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
+                    IopoSideDrawer(
+                        visible=menuScreen,
+                        displayName=profileName,
+                        email=session?.email.orEmpty(),
+                        avatar=profileAvatar,
+                        chatCount=chats.size,
+                        onDismiss={menuScreen=false},
+                        onProfile={openProfile()},
+                        onSettings={menuScreen=false;settingsScreen=true},
+                        onNotifications={menuScreen=false;loadNotifications()},
+                        onLogout={menuScreen=false;logout()}
+                    )
                     incomingCall?.let { invite ->
                         AlertDialog(
                             onDismissRequest={},
@@ -478,7 +494,7 @@ class MainActivity:ComponentActivity(){
     private fun loadNotifications(){
         val s=session?:return
         worker.execute{
-            try{val list=api.notifications(s);runOnUiThread{notificationItems=list;notificationsScreen=true}}
+            try{val list=api.notifications(s);runOnUiThread{notificationItems=list;menuScreen=false;notificationsScreen=true}}
             catch(e:Exception){runOnUiThread{status=e.message?:"دریافت اعلان‌ها ناموفق بود"}}
         }
     }
@@ -795,6 +811,7 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun logout(){
+        menuScreen=false
         stopRealtime()
         endCall(false)
         store.clear();session=null;profileOk=false;active=null;chats=emptyList();messages=emptyList()
@@ -859,7 +876,7 @@ private fun ChatsView(
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
-                    TextButton(onClick=onMenu){Text("منو",color=Color.White)}
+                    TextButton(onClick=onMenu){Text("☰",color=Color.White,fontSize=22.sp)}
                     TextButton(onClick=onSettings){Text("تنظیمات",color=Color.White)}
                 }
             }
@@ -902,6 +919,104 @@ private fun ChatsView(
         }
         StatusLine(status)
         TextButton(onClick=onLogout,modifier=Modifier.align(Alignment.End)){Text("خروج از حساب")}
+    }
+}
+
+@Composable
+private fun IopoSideDrawer(
+    visible:Boolean,displayName:String,email:String,avatar:String,chatCount:Int,
+    onDismiss:()->Unit,onProfile:()->Unit,onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit
+){
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd){
+        if(visible){
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Color.Black.copy(alpha=.48f))
+                    .clickable(onClick=onDismiss)
+            )
+        }
+        AnimatedVisibility(
+            visible=visible,
+            enter=slideInHorizontally(initialOffsetX={it})+fadeIn(),
+            exit=slideOutHorizontally(targetOffsetX={it})+fadeOut()
+        ){
+            Surface(
+                modifier=Modifier.fillMaxHeight().fillMaxWidth(.88f).widthIn(max=360.dp),
+                shape=RoundedCornerShape(topStart=28.dp,bottomStart=28.dp),
+                color=MaterialTheme.colorScheme.surface,
+                shadowElevation=20.dp
+            ){
+                Column(Modifier.fillMaxSize()){
+                    Column(
+                        Modifier.fillMaxWidth().background(Purple).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
+                    ){
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            Box(
+                                Modifier.size(66.dp).clip(CircleShape).background(Color.White.copy(alpha=.18f)),
+                                contentAlignment=Alignment.Center
+                            ){
+                                if(avatar.isNotBlank()){
+                                    AsyncImage(model=avatar,contentDescription="عکس پروفایل",modifier=Modifier.fillMaxSize().clip(CircleShape))
+                                }else{
+                                    Text(displayName.trim().firstOrNull()?.uppercase()?: "I",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
+                                }
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)){
+                                Text(displayName.ifBlank{"کاربر IOPO"},color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                                Text(email.ifBlank{"حساب کاربری"},color=Color.White.copy(alpha=.82f),fontSize=12.sp,maxLines=1)
+                            }
+                            TextButton(onClick=onDismiss){Text("✕",color=Color.White,fontSize=20.sp)}
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Text("IOPO",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold)
+                            Spacer(Modifier.weight(1f))
+                            Text("$chatCount گفتگو",color=Color.White.copy(alpha=.9f),fontSize=12.sp)
+                        }
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp,vertical=18.dp),
+                        verticalArrangement=Arrangement.spacedBy(8.dp)
+                    ){
+                        DrawerMenuItem("👤","پروفایل من","عکس و اطلاعات حساب",onProfile)
+                        DrawerMenuItem("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید",onNotifications)
+                        DrawerMenuItem("⚙️","تنظیمات","ظاهر و تنظیمات برنامه",onSettings)
+                    }
+                    Divider(color=MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClick=onLogout).padding(horizontal=22.dp,vertical=19.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ){
+                        Text("🚪",fontSize=21.sp)
+                        Spacer(Modifier.width(14.dp))
+                        Text("خروج از حساب",color=Color(0xFFB3261E),fontWeight=FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerMenuItem(icon:String,title:String,subtitle:String,onClick:()->Unit){
+    Surface(
+        modifier=Modifier.fillMaxWidth().clickable(onClick=onClick),
+        shape=RoundedCornerShape(17.dp),
+        color=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.48f)
+    ){
+        Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Pale),
+                contentAlignment=Alignment.Center
+            ){Text(icon,fontSize=21.sp)}
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)){
+                Text(title,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
+                Text(subtitle,color=Color.Gray,fontSize=11.sp)
+            }
+            Text("‹",color=Purple,fontSize=25.sp)
+        }
     }
 }
 
