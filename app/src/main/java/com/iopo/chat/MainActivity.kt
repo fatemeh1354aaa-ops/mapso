@@ -1045,6 +1045,30 @@ private fun ChatView(
             dismissButton={TextButton(onClick={reportDialog=false}){Text("لغو")}}
         )
     }
+    if(groupDialog){
+        val role=groupMembers.firstOrNull{it.userId==myId}?.role.orEmpty()
+        val canManage=role=="owner"||role=="admin"
+        AlertDialog(
+            onDismissRequest={groupDialog=false},
+            title={Text("اعضای گروه ("+groupMembers.size+")")},
+            text={
+                LazyColumn(Modifier.heightIn(max=360.dp)){
+                    items(groupMembers,key={it.userId}){member->
+                        Row(Modifier.fillMaxWidth().padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){
+                                Text(member.displayName.ifBlank{member.username},fontWeight=FontWeight.SemiBold)
+                                Text("@"+member.username+" · "+member.role,fontSize=11.sp,color=Color.Gray)
+                            }
+                            if(canManage&&member.userId!=myId){
+                                TextButton(onClick={onRemoveGroupMember(member.userId)}){Text("حذف")}
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton={TextButton(onClick={groupDialog=false}){Text("بستن")}}
+        )
+    }
 }
 
 @Composable
