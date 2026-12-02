@@ -92,9 +92,20 @@ class WebRtcCallManager(
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
             .createPeerConnectionFactory()
 
-        val iceServers = listOf(
+        val iceServers = mutableListOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
         )
+        val turnUrls=BuildConfig.TURN_URL.split(",").map{it.trim()}.filter{it.startsWith("turn:")||it.startsWith("turns:")}
+        if(turnUrls.isNotEmpty()&&BuildConfig.TURN_USERNAME.isNotBlank()&&BuildConfig.TURN_CREDENTIAL.isNotBlank()){
+            turnUrls.forEach{url->
+                iceServers.add(
+                    PeerConnection.IceServer.builder(url)
+                        .setUsername(BuildConfig.TURN_USERNAME)
+                        .setPassword(BuildConfig.TURN_CREDENTIAL)
+                        .createIceServer()
+                )
+            }
+        }
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
