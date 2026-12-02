@@ -24,6 +24,10 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Build debug APK
+        env:
+          ORG_GRADLE_PROJECT_IOPO_TURN_URL: ${{ secrets.IOPO_TURN_URL }}
+          ORG_GRADLE_PROJECT_IOPO_TURN_USERNAME: ${{ secrets.IOPO_TURN_USERNAME }}
+          ORG_GRADLE_PROJECT_IOPO_TURN_CREDENTIAL: ${{ secrets.IOPO_TURN_CREDENTIAL }}
         run: gradle assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
