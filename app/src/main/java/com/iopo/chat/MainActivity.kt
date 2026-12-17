@@ -1407,8 +1407,9 @@ private fun ChatView(
                                 }
                                 item.type in listOf("image","video","audio","file") -> {
                                     Text(when(item.type){"image"->"🖼 تصویر";"video"->"🎬 ویدیو";"audio"->"🎵 موسیقی / صدا";else->"📎 فایل"},fontWeight=FontWeight.Bold)
-                                    Text(item.body,fontSize=12.sp,color=Color.Gray)
-                                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={onOpenAttachment(item)}){Text("بازکردن")};TextButton(onClick={onDownloadAttachment(item)}){Text("دانلود")}}
+                                    if(item.type!="audio")Text(item.body,fontSize=12.sp,color=Color.Gray)
+                                    else Text("پیام صوتی",fontSize=12.sp,color=Color.Gray)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={onOpenAttachment(item)}){Text(if(item.type=="audio")"پخش ویس" else "بازکردن")};TextButton(onClick={onDownloadAttachment(item)}){Text("دانلود")}}
                                 }
                                 else -> {
                                     Text(item.body)
