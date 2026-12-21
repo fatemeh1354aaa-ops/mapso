@@ -318,8 +318,14 @@ class MainActivity:ComponentActivity(){
                     try{
                         val latestMessages=if(current!=null)api.messages(s,current) else null
                         if(current!=null && latestMessages!=null){
+                            val previousIds=messages.map{it.id}.toSet()
+                            val incoming=latestMessages.filter{it.id !in previousIds && it.senderId!=s.userId && !it.deleted}
                             runOnUiThread{
-                                if(active?.id==current)messages=latestMessages
+                                if(active?.id==current){
+                                    messages=latestMessages
+                                    val chatTitle=active?.title?: "پیام جدید"
+                                    if(appSettings.notifyMessages)incoming.forEach{showIncomingMessageNotification(chatTitle,it)}
+                                }
                             }
                             if(appVisible && active?.type=="direct")api.markChatRead(s,current)
                             autoDownloadAttachments(latestMessages,s)
@@ -706,7 +712,7 @@ class MainActivity:ComponentActivity(){
 
     private fun createNotificationChannel(){
         if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O){
-            val channel=NotificationChannel("iopo_messages","اعلان‌های vlachat",NotificationManager.IMPORTANCE_DEFAULT)
+            val channel=NotificationChannel("iopo_messages","اعلان‌های vlachat",NotificationManager.IMPORTANCE_HIGH)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -728,6 +734,30 @@ class MainActivity:ComponentActivity(){
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title).setContentText(item.preview.ifBlank{"یک اعلان جدید داری."})
             .setAutoCancel(true).setContentIntent(pending).build()
+        try{NotificationManagerCompat.from(this).notify(item.id.hashCode(),notification)}catch(_:SecurityException){}
+    }
+
+    private fun showIncomingMessageNotification(chatTitle:String,item:IopoMessage){
+        if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
+        val preview=when(item.type){
+            "image"->"📷 تصویر جدید"
+            "video"->"🎬 ویدیوی جدید"
+            "audio"->"🎤 پیام صوتی جدید"
+            "file"->"📎 فایل جدید"
+            "location"->"📍 موقعیت مکانی جدید"
+            else->item.body.ifBlank{"پیام جدید"}
+        }
+        val intent=Intent(this,MainActivity::class.java).apply{flags=Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP}
+        val pending=PendingIntent.getActivity(this,item.id.hashCode(),intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification=NotificationCompat.Builder(this,"iopo_messages")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(chatTitle)
+            .setContentText(preview)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
         try{NotificationManagerCompat.from(this).notify(item.id.hashCode(),notification)}catch(_:SecurityException){}
     }
 
