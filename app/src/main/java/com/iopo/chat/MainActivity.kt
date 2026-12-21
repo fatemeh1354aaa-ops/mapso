@@ -1,6 +1,7 @@
 package com.iopo.chat
 
 import android.Manifest
+import android.media.MediaRecorder
 import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -89,6 +90,9 @@ class MainActivity:ComponentActivity(){
     private var session by mutableStateOf<IopoSession?>(null)
     private var profileOk by mutableStateOf(false)
     private var busy by mutableStateOf(false)
+    private var voiceRecording by mutableStateOf(false)
+    private var voiceRecorder:MediaRecorder?=null
+    private var voiceFile:File?=null
     private var status by mutableStateOf("")
     private var chats by mutableStateOf<List<IopoChat>>(emptyList())
     private var publicGroupResults by mutableStateOf<List<IopoChat>>(emptyList())
@@ -161,7 +165,7 @@ class MainActivity:ComponentActivity(){
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::openLocationMessage,replyTarget,
-                            ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,
+                            ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
                         else -> ChatsView(chats,publicGroupResults,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
@@ -424,6 +428,71 @@ class MainActivity:ComponentActivity(){
             runOnUiThread{if(rows!=null)messages=rows;status="پیام به «"+target.title+"» هدایت شد."}
         }catch(e:Exception){runOnUiThread{status=e.message?:"هدایت پیام ناموفق بود"}}}
     }
+    private fun toggleVoiceRecording(){
+        if(voiceRecording){
+            finishVoiceRecording()
+            return
+        }
+        if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.RECORD_AUDIO),745)
+            status="برای ضبط پیام صوتی، اجازه میکروفون را بده و دوباره دکمه را بزن."
+            return
+        }
+        try{
+            val file=File(cacheDir,"voice-${System.currentTimeMillis()}.m4a")
+            val recorder=if(Build.VERSION.SDK_INT>=31)MediaRecorder(this) else MediaRecorder()
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioEncodingBitRate(96000)
+            recorder.setAudioSamplingRate(44100)
+            recorder.setOutputFile(file.absolutePath)
+            recorder.prepare()
+            recorder.start()
+            voiceRecorder=recorder
+            voiceFile=file
+            voiceRecording=true
+            status="در حال ضبط پیام صوتی… برای پایان، دوباره دکمه میکروفون را بزن."
+        }catch(e:Exception){
+            voiceRecorder?.release()
+            voiceRecorder=null
+            voiceFile?.delete()
+            voiceFile=null
+            voiceRecording=false
+            status=e.message?:"شروع ضبط صدا ناموفق بود."
+        }
+    }
+
+    private fun finishVoiceRecording(){
+        val recorder=voiceRecorder?:return
+        val file=voiceFile
+        try{
+            recorder.stop()
+            recorder.release()
+            voiceRecorder=null
+            voiceFile=null
+            voiceRecording=false
+            if(file==null||!file.exists()||file.length()==0L){status="صدایی ضبط نشد.";file?.delete();return}
+            val s=session?:run{file.delete();return}
+            val chat=active?:run{file.delete();return}
+            busy=true
+            status="در حال ارسال پیام صوتی…"
+            worker.execute{
+                try{
+                    val bytes=file.readBytes()
+                    api.sendAttachment(s,chat.id,"voice.m4a","audio/mp4",bytes)
+                    val rows=api.messages(s,chat.id)
+                    runOnUiThread{if(active?.id==chat.id){messages=rows};busy=false;status="پیام صوتی ارسال شد."}
+                }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال پیام صوتی ناموفق بود"}}
+                finally{file.delete()}
+            }
+        }catch(e:Exception){
+            try{recorder.reset();recorder.release()}catch(_:Exception){}
+            voiceRecorder=null;voiceFile?.delete();voiceFile=null;voiceRecording=false
+            status="ضبط خیلی کوتاه بود یا پایان آن ناموفق شد."
+        }
+    }
+
     private fun loadGroupMembers(){
         val s=session?:return;val chat=active?:return
         if(chat.type!="group")return
@@ -1363,7 +1432,7 @@ private fun ChatView(
     onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
-    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,
+    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
     peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit
 ){
@@ -1488,7 +1557,7 @@ private fun ChatView(
                 TextButton(onClick={filePicker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎 فایل")}
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
+                TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹" else "🎙")}\n                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
                 OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
                 IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
                     Icon(Icons.Default.Send,"ارسال",tint=Purple)
