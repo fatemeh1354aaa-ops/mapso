@@ -142,7 +142,7 @@ class MainActivity:ComponentActivity(){
                     }
                 }catch(_:Exception){}
             }
-            lifecycleHandler.postDelayed(this,30_000)
+            lifecycleHandler.postDelayed(this,15_000)
         }
     }
 
