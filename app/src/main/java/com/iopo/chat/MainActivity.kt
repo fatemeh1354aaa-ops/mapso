@@ -994,7 +994,7 @@ class MainActivity:ComponentActivity(){
                 val s=session
                 val chatId=row.optString("chat_id")
                 val sender=row.optString("sender_id")
-                if(!appSettings.allowCalls || activeCallId!=null || incomingCall!=null || s==null){
+                if(!appSettings.allowCalls || !appSettings.notifyCalls || activeCallId!=null || incomingCall!=null || s==null){
                     if(s!=null)worker.execute{try{api.sendCallSignal(s,callId,chatId,sender,"reject")}catch(_:Exception){}}
                 }else{
                     // Incoming calls are accepted only from a real two-member direct chat.
