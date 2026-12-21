@@ -135,7 +135,7 @@ class MainActivity:ComponentActivity(){
         store=SecureSessionStore(this)
         localDeviceId=getSharedPreferences("iopo_device",MODE_PRIVATE).getString("id",null)?:java.util.UUID.randomUUID().toString().also{getSharedPreferences("iopo_device",MODE_PRIVATE).edit().putString("id",it).apply()}
         session=store.load()
-        val isAuthCallback=intent?.data?.let{it.scheme=="iopo"&&it.host=="login-callback"}==true
+        val isAuthCallback=intent?.data?.let{it.scheme=="vlachat"&&it.host=="login-callback"}==true
         if(isAuthCallback) handleIntent(intent) else if(session!=null) refreshSession()
         createNotificationChannel()
         setContent{
@@ -201,7 +201,7 @@ class MainActivity:ComponentActivity(){
 
     private fun handleIntent(intent:Intent?){
         val uri=intent?.data?:return
-        if(uri.scheme!="iopo"||uri.host!="login-callback")return
+        if(uri.scheme!="vlachat"||uri.host!="login-callback")return
         busy=true
         worker.execute{
             try{
