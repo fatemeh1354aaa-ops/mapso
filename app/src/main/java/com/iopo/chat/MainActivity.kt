@@ -30,6 +30,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import org.webrtc.SurfaceViewRenderer
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -1513,6 +1516,11 @@ private fun ChatView(
     var forwardingItem by remember{mutableStateOf<IopoMessage?>(null)}
     var reportDetails by remember{mutableStateOf("")}
     var reportReason by remember{mutableStateOf("رفتار نامناسب")}
+    var translatingItem by remember{mutableStateOf<IopoMessage?>(null)}
+    var targetLanguage by remember{mutableStateOf("en")}
+    var translatedText by remember{mutableStateOf("")}
+    var translationBusy by remember{mutableStateOf(false)}
+    var translationError by remember{mutableStateOf("")}
 
     var searchQuery by remember{mutableStateOf("")}
     var editing by remember{mutableStateOf<IopoMessage?>(null)}
@@ -1594,6 +1602,7 @@ private fun ChatView(
                                 }
                             }
                             if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
+                            if(item.type=="text"&&!item.deleted)TextButton(onClick={translatingItem=item;translationError="";translatedText=""}){Text("ترجمه",fontSize=11.sp)}
                         }
                     }
                     var menuExpanded by remember(item.id){mutableStateOf(false)}
@@ -1635,6 +1644,51 @@ private fun ChatView(
                 }
             }
         }
+    }
+    if(translatingItem!=null){
+        AlertDialog(
+            onDismissRequest={if(!translationBusy)translatingItem=null},
+            title={Text("ترجمه پیام")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("کد زبان مقصد را وارد کن؛ مثل fa، en، de، tr یا ar.")
+                    OutlinedTextField(targetLanguage,{targetLanguage=it.trim().lowercase()},singleLine=true,label={Text("کد زبان مقصد")})
+                    if(translationBusy)Text("در حال آماده‌سازی زبان و ترجمه…")
+                    if(translationError.isNotBlank())Text(translationError,color=MaterialTheme.colorScheme.error)
+                    if(translatedText.isNotBlank())Text(translatedText)
+                }
+            },
+            confirmButton={
+                TextButton(enabled=!translationBusy&&targetLanguage.matches(Regex("[a-z]{2,3}")),onClick={
+                    val sourceText=translatingItem?.body.orEmpty()
+                    translationBusy=true;translationError=""
+                    LanguageIdentification.getClient().identifyLanguage(sourceText)
+                        .addOnSuccessListener{source->
+                            if(source=="und"){
+                                translationBusy=false;translationError="زبان پیام تشخیص داده نشد."
+                            }else{
+                                val translator=Translation.getClient(
+                                    TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(targetLanguage).build()
+                                )
+                                translator.downloadModelIfNeeded()
+                                    .addOnSuccessListener{
+                                        translator.translate(sourceText).addOnSuccessListener{result->
+                                            translatedText=result;translationBusy=false;translator.close()
+                                        }.addOnFailureListener{err->
+                                            translationError=err.localizedMessage?: "ترجمه ناموفق بود";translationBusy=false;translator.close()
+                                        }
+                                    }.addOnFailureListener{err->
+                                        translationError="دریافت بسته زبان ناموفق بود: "+(err.localizedMessage?: "خطا")
+                                        translationBusy=false;translator.close()
+                                    }
+                            }
+                        }.addOnFailureListener{err->
+                            translationError=err.localizedMessage?: "تشخیص زبان ناموفق بود";translationBusy=false
+                        }
+                }){Text("ترجمه")}
+            },
+            dismissButton={TextButton(enabled=!translationBusy,onClick={translatingItem=null}){Text("بستن")}}
+        )
     }
     if(editing!=null){
         AlertDialog(
