@@ -1,11 +1,7 @@
 package com.iopo.chat
 
-import android.Manifest
 import android.media.MediaRecorder
 import android.app.DownloadManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -24,10 +20,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.app.ActivityCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import org.webrtc.SurfaceViewRenderer
 import com.google.mlkit.nl.languageid.LanguageIdentification
@@ -209,9 +201,6 @@ class MainActivity:ComponentActivity(){
                 }
             }
         }
-        if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-            ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.POST_NOTIFICATIONS),744)
-        }
     }
 
     override fun onNewIntent(intent:Intent){
@@ -318,13 +307,9 @@ class MainActivity:ComponentActivity(){
                     try{
                         val latestMessages=if(current!=null)api.messages(s,current) else null
                         if(current!=null && latestMessages!=null){
-                            val previousIds=messages.map{it.id}.toSet()
-                            val incoming=latestMessages.filter{it.id !in previousIds && it.senderId!=s.userId && !it.deleted}
                             runOnUiThread{
                                 if(active?.id==current){
                                     messages=latestMessages
-                                    val chatTitle=active?.title?: "پیام جدید"
-                                    if(appSettings.notifyMessages)incoming.forEach{showIncomingMessageNotification(chatTitle,it)}
                                 }
                             }
                             if(appVisible && active?.type=="direct")api.markChatRead(s,current)
@@ -737,41 +722,12 @@ class MainActivity:ComponentActivity(){
         try{NotificationManagerCompat.from(this).notify(item.id.hashCode(),notification)}catch(_:SecurityException){}
     }
 
-    private fun showIncomingMessageNotification(chatTitle:String,item:IopoMessage){
-        if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
-        val preview=when(item.type){
-            "image"->"📷 تصویر جدید"
-            "video"->"🎬 ویدیوی جدید"
-            "audio"->"🎤 پیام صوتی جدید"
-            "file"->"📎 فایل جدید"
-            "location"->"📍 موقعیت مکانی جدید"
-            else->item.body.ifBlank{"پیام جدید"}
-        }
-        val intent=Intent(this,MainActivity::class.java).apply{flags=Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP}
-        val pending=PendingIntent.getActivity(this,item.id.hashCode(),intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification=NotificationCompat.Builder(this,"iopo_messages")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(chatTitle)
-            .setContentText(preview)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(pending)
-            .build()
-        try{NotificationManagerCompat.from(this).notify(item.id.hashCode(),notification)}catch(_:SecurityException){}
-    }
-
     private fun refreshNotifications(){
         val s=session?:return
-        val known=notificationItems.map{it.id}.toSet()
         worker.execute{
             try{
                 val latest=api.notifications(s)
-                val added=latest.filter{it.id !in known && !it.read}
-                runOnUiThread{
-                    notificationItems=latest
-                    added.forEach{showLocalNotification(it)}
-                }
+                runOnUiThread{notificationItems=latest}
             }catch(_:Exception){}
         }
     }
