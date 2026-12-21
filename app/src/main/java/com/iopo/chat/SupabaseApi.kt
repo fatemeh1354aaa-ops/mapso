@@ -122,9 +122,19 @@ class SupabaseApi {
         return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoChat(x.getString("id"),x.optString("title").ifBlank{"گفتگو"},x.getString("chat_type"))}
     }
 
+    fun searchPublicGroups(s:IopoSession,query:String):List<IopoChat>{
+        val term=URLEncoder.encode("ilike.*${query.trim()}*","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type&chat_type=eq.group&visibility=eq.public&title=$term&order=created_at.desc&limit=40",s.accessToken))
+        return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoChat(x.getString("id"),x.optString("title").ifBlank{"گروه"},"group")}
+    }
+
+    fun joinPublicGroup(s:IopoSession,chatId:String){
+        call("POST","/rest/v1/rpc/join_public_group",s.accessToken,JSONObject().put("p_chat_id",chatId))
+    }
+
     fun createGroup(s:IopoSession,title:String):IopoChat{
         val x=JSONArray(call("POST","/rest/v1/chats?select=id,title,chat_type",s.accessToken,
-            JSONObject().put("chat_type","group").put("created_by",s.userId).put("title",title.trim()).put("visibility","private"),
+            JSONObject().put("chat_type","group").put("created_by",s.userId).put("title",title.trim()).put("visibility","public"),
             "return=representation")).getJSONObject(0)
         val id=x.getString("id")
         call("POST","/rest/v1/chat_members",s.accessToken,
