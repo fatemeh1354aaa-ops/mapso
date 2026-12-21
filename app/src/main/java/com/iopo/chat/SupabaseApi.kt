@@ -9,6 +9,7 @@ import java.net.URLEncoder
 
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
+data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String)
 data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false)
 data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false,val batterySaver:Boolean=false,val chatFoldersEnabled:Boolean=true,val autoDownload:Boolean=false,val chatWallpaper:String="purple")
@@ -120,6 +121,15 @@ class SupabaseApi {
         val ids=(0 until m.length()).map{m.getJSONObject(it).getString("chat_id")}.joinToString(",")
         val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type&id=in.($ids)&order=created_at.desc",s.accessToken))
         return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoChat(x.getString("id"),x.optString("title").ifBlank{"گفتگو"},x.getString("chat_type"))}
+    }
+
+    fun publicGroups(s:IopoSession):List<IopoPublicGroup>{
+        val rows=JSONArray(call("POST","/rest/v1/rpc/list_public_groups",s.accessToken,JSONObject()))
+        return (0 until rows.length()).map{ i ->
+            val x=rows.getJSONObject(i)
+            IopoPublicGroup(x.getString("chat_id"),x.optString("title").ifBlank{"گروه"},
+                x.optInt("member_count"),x.optInt("online_count"),x.optBoolean("is_member"))
+        }
     }
 
     fun searchPublicGroups(s:IopoSession,query:String):List<IopoChat>{
