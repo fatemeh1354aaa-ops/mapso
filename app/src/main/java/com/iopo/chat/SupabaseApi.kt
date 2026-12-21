@@ -10,7 +10,7 @@ import java.net.URLEncoder
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
-data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String)
+data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String,val online:Boolean=false)
 data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false)
 data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false,val batterySaver:Boolean=false,val chatFoldersEnabled:Boolean=true,val autoDownload:Boolean=false,val chatWallpaper:String="purple")
 data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
@@ -406,7 +406,7 @@ class SupabaseApi {
             val id=URLEncoder.encode("eq.$uid","UTF-8")
             val profiles=JSONArray(call("GET","/rest/v1/profiles?select=username,display_name&id=$id&limit=1",s.accessToken))
             val profile=profiles.optJSONObject(0)
-            members.add(IopoGroupMember(uid,profile?.optString("username").orEmpty(),profile?.optString("display_name").orEmpty(),member.optString("role","member")))
+            members.add(IopoGroupMember(uid,profile?.optString("username").orEmpty(),profile?.optString("display_name").orEmpty(),member.optString("role","member"),presence(s,uid).online))
         }
         return members
     }
