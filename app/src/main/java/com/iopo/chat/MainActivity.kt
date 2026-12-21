@@ -149,7 +149,7 @@ class MainActivity:ComponentActivity(){
                             {cameraEnabled=!cameraEnabled;callManager?.setCameraEnabled(cameraEnabled)},
                             {endCall(true)}
                         )
-                        busy && session==null -> CenterText("در حال اتصال به IOPO...")
+                        busy && session==null -> CenterText("در حال اتصال به vlachat...")
                         session==null -> LoginView(status,busy,::sendLink)
                         busy && session!=null && !session!!.emailVerified -> CenterText("در حال بررسی تأیید ایمیل…")
                         session!=null && !session!!.emailVerified -> EmailVerificationView(session!!.email.orEmpty(),status,busy,::resendEmailVerification,::logout)
@@ -569,7 +569,7 @@ class MainActivity:ComponentActivity(){
 
     private fun createNotificationChannel(){
         if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O){
-            val channel=NotificationChannel("iopo_messages","اعلان‌های IOPO",NotificationManager.IMPORTANCE_DEFAULT)
+            val channel=NotificationChannel("iopo_messages","اعلان‌های vlachat",NotificationManager.IMPORTANCE_DEFAULT)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -688,15 +688,15 @@ class MainActivity:ComponentActivity(){
             try{
                 val url=api.signedAttachmentUrl(s,path)
                 val safeName=item.body.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"iopo-file"}
-                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"IOPO").mkdirs()
+                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"vlachat").mkdirs()
                 val request=DownloadManager.Request(Uri.parse(url))
-                    .setTitle(safeName).setDescription("دانلود از گفتگوی IOPO")
+                    .setTitle(safeName).setDescription("دانلود از گفتگوی vlachat")
                     .setMimeType(item.mimeType?: "application/octet-stream")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"IOPO/$safeName")
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"vlachat/$safeName")
                     .setAllowedOverMetered(true).setAllowedOverRoaming(false)
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                runOnUiThread{busy=false;status="دانلود شروع شد؛ فایل در پوشه Downloads/IOPO ذخیره می‌شود."}
+                runOnUiThread{busy=false;status="دانلود شروع شد؛ فایل در پوشه Downloads/vlachat ذخیره می‌شود."}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"شروع دانلود ناموفق بود"}}
         }
     }
@@ -710,12 +710,12 @@ class MainActivity:ComponentActivity(){
             try{
                 val url=api.signedAttachmentUrl(s,path)
                 val name=item.body.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"),"_").take(100).ifBlank{"iopo-file"}
-                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"IOPO").mkdirs()
+                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"vlachat").mkdirs()
                 val request=DownloadManager.Request(Uri.parse(url))
-                    .setTitle(name).setDescription("دانلود خودکار از IOPO")
+                    .setTitle(name).setDescription("دانلود خودکار از vlachat")
                     .setMimeType(item.mimeType?: "application/octet-stream")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"IOPO/$name")
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"vlachat/$name")
                     .setAllowedOverMetered(true).setAllowedOverRoaming(false)
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
                 prefs.edit().putBoolean(path,true).apply()
@@ -727,7 +727,7 @@ class MainActivity:ComponentActivity(){
         try{
             cacheDir.listFiles()?.forEach{it.deleteRecursively()}
             externalCacheDir?.listFiles()?.forEach{it.deleteRecursively()}
-            status="حافظه موقت IOPO پاک شد؛ فایل‌های دانلودشده در Downloads باقی می‌مانند."
+            status="حافظه موقت vlachat پاک شد؛ فایل‌های دانلودشده در Downloads باقی می‌مانند."
         }catch(e:Exception){status=e.message?:"پاک‌کردن حافظه موقت ناموفق بود"}
     }
 
@@ -1029,8 +1029,8 @@ class MainActivity:ComponentActivity(){
 private fun LoginView(status:String,busy:Boolean,onSend:(String)->Unit){
     var email by remember{mutableStateOf("")}
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-        Text("IOPO",color=Purple,fontWeight=FontWeight.Bold,fontSize=18.sp)
-        Text("به IOPO Chat خوش آمدی",fontSize=25.sp,fontWeight=FontWeight.Bold)
+        Text("vlachat",color=Purple,fontWeight=FontWeight.Bold,fontSize=18.sp)
+        Text("به vlachat خوش آمدی",fontSize=25.sp,fontWeight=FontWeight.Bold)
         Text("برای ورود و تأیید ایمیل، لینک یک‌بارمصرف به ایمیلت می‌فرستیم.",color=Color.Gray)
         Spacer(Modifier.height(22.dp))
         OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true)
@@ -1045,10 +1045,10 @@ private fun LoginView(status:String,busy:Boolean,onSend:(String)->Unit){
 @Composable
 private fun EmailVerificationView(email:String,status:String,busy:Boolean,onResend:()->Unit,onLogout:()->Unit){
     Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-        Text("IOPO",color=Purple,fontWeight=FontWeight.Bold,fontSize=20.sp)
+        Text("vlachat",color=Purple,fontWeight=FontWeight.Bold,fontSize=20.sp)
         Spacer(Modifier.height(18.dp))
         Text("تأیید ایمیل",fontSize=25.sp,fontWeight=FontWeight.Bold)
-        Text("برای ادامه استفاده از IOPO باید ایمیلت تأیید شود.",color=Color.Gray)
+        Text("برای ادامه استفاده از vlachat باید ایمیلت تأیید شود.",color=Color.Gray)
         Spacer(Modifier.height(12.dp))
         Text(email,fontWeight=FontWeight.SemiBold,color=Purple)
         Spacer(Modifier.height(16.dp))
@@ -1094,7 +1094,7 @@ private fun ChatsView(
         Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 Column{
-                    Text("IOPO",color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp)
+                    Text("vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp)
                     Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
                     Text("ارتباط ساده، امن و دونفره",color=Color.White.copy(alpha=.82f),fontSize=12.sp)
                 }
@@ -1187,14 +1187,14 @@ private fun IopoSideDrawer(
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)){
-                                Text(displayName.ifBlank{"کاربر IOPO"},color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                                Text(displayName.ifBlank{"کاربر vlachat"},color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
                                 Text(email.ifBlank{"حساب کاربری"},color=Color.White.copy(alpha=.82f),fontSize=12.sp,maxLines=1)
                             }
                             TextButton(onClick=onDismiss){Text("✕",color=Color.White,fontSize=20.sp)}
                         }
                         Spacer(Modifier.height(18.dp))
                         Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("IOPO",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold)
+                            Text("vlachat",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold)
                             Spacer(Modifier.weight(1f))
                             Text("$chatCount گفتگو",color=Color.White.copy(alpha=.9f),fontSize=12.sp)
                         }
@@ -1252,13 +1252,13 @@ private fun MenuView(
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(18.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
-            Text("منوی IOPO",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
+            Text("منوی vlachat",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
         }
         LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             item {
                 Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Purple)){
                     Column(Modifier.padding(20.dp)){
-                        Text("IOPO",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                        Text("vlachat",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                         Text("حساب کاربری",color=Color.White.copy(alpha=.9f),fontSize=14.sp)
                         if(email.isNotBlank())Text(email,color=Color.White,fontSize=13.sp)
                         Spacer(Modifier.height(12.dp))
@@ -1571,12 +1571,12 @@ private fun SettingsView(
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick={if(page.isNotBlank())page="" else onBack()}){Text("‹ بازگشت",color=Color.White)}
-            Text(if(page.isBlank())"تنظیمات IOPO" else page,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Text(if(page.isBlank())"تنظیمات vlachat" else page,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
         }
         if(!unlocked){
             AlertDialog(
                 onDismissRequest={},
-                title={Text("قفل تنظیمات IOPO")},
+                title={Text("قفل تنظیمات vlachat")},
                 text={Column{
                     Text("برای ورود به تنظیمات، رمز دوم ۶ رقمی این دستگاه را وارد کن.")
                     OutlinedTextField(pinEntry,{pinEntry=it.filter(Char::isDigit).take(6)},label={Text("رمز دوم")},singleLine=true)
@@ -1663,7 +1663,7 @@ private fun SettingsView(
                     val cacheBytes=(context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()} + (context.externalCacheDir?.walkTopDown()?.filter{it.isFile}?.sumOf{it.length()}?:0L))
                     Text("حافظه موقت برنامه: "+android.text.format.Formatter.formatShortFileSize(context,cacheBytes),fontWeight=FontWeight.SemiBold)
                     OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Text("پاک‌کردن حافظه موقت")}
-                    Text("فایل‌های دانلودشده در پوشه Downloads/IOPO ذخیره می‌شوند و با پاک‌کردن حافظه موقت حذف نمی‌شوند.",fontSize=12.sp,color=Color.Gray)
+                    Text("فایل‌های دانلودشده در پوشه Downloads/vlachat ذخیره می‌شوند و با پاک‌کردن حافظه موقت حذف نمی‌شوند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "پس‌زمینه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     Text("پس‌زمینه فعلی: "+when(settings.chatWallpaper){"white"->"سفید ساده";"dark"->"تیره";else->"پیش‌فرض بنفش"},fontWeight=FontWeight.Bold)
@@ -1708,10 +1708,10 @@ private fun SettingsView(
                     }
                     OutlinedTextField(emailInput,{emailInput=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("ایمیل جدید")})
                     Button(onClick={onUpdateEmail(emailInput)},enabled=!busy&&emailInput.contains("@")&&!emailInput.equals(email,ignoreCase=true)&&!emailInput.equals(pendingEmail,ignoreCase=true),modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ارسال…" else "ارسال لینک تأیید ایمیل جدید")}
-                    Text("پس از بازکردن لینک ارسالی، به IOPO برمی‌گردی. بسته به تنظیم امنیتی پروژه ممکن است تأیید ایمیل قدیمی و جدید لازم باشد.",fontSize=12.sp,color=Color.Gray)
+                    Text("پس از بازکردن لینک ارسالی، به vlachat برمی‌گردی. بسته به تنظیم امنیتی پروژه ممکن است تأیید ایمیل قدیمی و جدید لازم باشد.",fontSize=12.sp,color=Color.Gray)
                 }
                 "خروج از حساب" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("از حساب IOPO خارج می‌شوی و نشست این دستگاه پاک می‌شود.")
+                    Text("از حساب vlachat خارج می‌شوی و نشست این دستگاه پاک می‌شود.")
                     Button(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E))){Text("خروج از حساب")}
                 }
             }
@@ -1795,7 +1795,7 @@ private fun CallView(
                 )
             }else{
                 Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
-                    Text("IOPO",color=Color.White,fontSize=34.sp,fontWeight=FontWeight.Bold)
+                    Text("vlachat",color=Color.White,fontSize=34.sp,fontWeight=FontWeight.Bold)
                     Text("تماس صوتی",color=Color.White.copy(alpha=.8f),fontSize=18.sp)
                 }
             }
