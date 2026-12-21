@@ -1549,8 +1549,10 @@ private fun ChatView(
                 IconButton(onClick={chatMenu=true}){Text("⋮",color=Color.White,fontSize=22.sp)}
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
                     if(chat.type=="group"){
-                        DropdownMenuItem(text={Text("اعضای گروه")},onClick={chatMenu=false;onLoadGroupMembers();groupDialog=true})
-                        DropdownMenuItem(text={Text("افزودن عضو")},onClick={chatMenu=false;memberDialog=true})
+                        if(groupMembers.any{it.userId==myId && (it.role=="admin" || it.role=="owner")} ){
+                            DropdownMenuItem(text={Text("مشاهده اعضای گروه")},onClick={chatMenu=false;onLoadGroupMembers();groupDialog=true})
+                            DropdownMenuItem(text={Text("افزودن عضو")},onClick={chatMenu=false;memberDialog=true})
+                        }
                     }else{
                         DropdownMenuItem(text={Text("گزارش کاربر")},onClick={chatMenu=false;reportDialog=true})
                         if(peerBlocked)DropdownMenuItem(text={Text("رفع مسدودی")},onClick={chatMenu=false;onUnblockPeer()})
