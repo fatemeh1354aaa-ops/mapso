@@ -146,7 +146,6 @@ class MainActivity:ComponentActivity(){
         session=store.load()
         val isAuthCallback=intent?.data?.let{it.scheme=="vlachat"&&it.host=="login-callback"}==true
         if(isAuthCallback) handleIntent(intent) else if(session!=null) refreshSession()
-        createNotificationChannel()
         setContent{
             val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
             MaterialTheme(colorScheme=scheme){
