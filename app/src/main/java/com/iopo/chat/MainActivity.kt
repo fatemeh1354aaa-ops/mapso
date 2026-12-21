@@ -91,6 +91,7 @@ class MainActivity:ComponentActivity(){
     private var busy by mutableStateOf(false)
     private var status by mutableStateOf("")
     private var chats by mutableStateOf<List<IopoChat>>(emptyList())
+    private var publicGroupResults by mutableStateOf<List<IopoChat>>(emptyList())
     private var active by mutableStateOf<IopoChat?>(null)
     private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
     private var replyTarget by mutableStateOf<IopoMessage?>(null)
@@ -163,7 +164,7 @@ class MainActivity:ComponentActivity(){
                             ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
-                        else -> ChatsView(chats,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,
+                        else -> ChatsView(chats,publicGroupResults,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
                     IopoSideDrawer(
@@ -498,6 +499,26 @@ class MainActivity:ComponentActivity(){
     }
 
 
+
+    private fun searchPublicGroups(query:String){
+        val s=session?:return
+        if(query.isBlank()){publicGroupResults=emptyList();return}
+        busy=true
+        worker.execute{try{
+            val rows=api.searchPublicGroups(s,query)
+            runOnUiThread{publicGroupResults=rows;busy=false;status=if(rows.isEmpty())"گروه عمومی‌ای پیدا نشد." else "${rows.size} گروه پیدا شد."}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"جست‌وجوی گروه‌ها ناموفق بود"}}}
+    }
+
+    private fun joinPublicGroup(group:IopoChat){
+        val s=session?:return
+        busy=true
+        worker.execute{try{
+            api.joinPublicGroup(s,group.id)
+            val list=api.chats(s)
+            runOnUiThread{chats=list;publicGroupResults=publicGroupResults.filterNot{it.id==group.id};busy=false;openChat(group)}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"عضویت در گروه ناموفق بود"}}}
+    }
 
     private fun newDirect(username:String){
         val s=session?:return
@@ -1082,12 +1103,13 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)
 
 @Composable
 private fun ChatsView(
-    chats:List<IopoChat>,status:String,busy:Boolean,unread:Int,foldersEnabled:Boolean,
-    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,
+    chats:List<IopoChat>,publicGroups:List<IopoChat>,status:String,busy:Boolean,unread:Int,foldersEnabled:Boolean,
+    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,onSearchGroups:(String)->Unit,onJoinGroup:(IopoChat)->Unit,
     onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
 ){
     var title by remember{mutableStateOf("")}
     var username by remember{mutableStateOf("")}
+    var groupQuery by remember{mutableStateOf("")}
     var selectedFolder by remember{mutableStateOf("همه")}
     val visibleChats=when(selectedFolder){"خصوصی"->chats.filter{it.type=="direct"};"گروه‌ها"->chats.filter{it.type=="group"};else->chats}
     Column(Modifier.fillMaxSize()){
@@ -1109,6 +1131,22 @@ private fun ChatsView(
             OutlinedTextField(title,{title=it},Modifier.weight(1f),label={Text("نام گروه جدید")},singleLine=true)
             Spacer(Modifier.width(8.dp))
             Button(onClick={onCreate(title);title=""},enabled=!busy&&title.isNotBlank()){Text("ساخت گروه")}
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+            OutlinedTextField(groupQuery,{groupQuery=it},Modifier.weight(1f),label={Text("جست‌وجوی گروه‌های عمومی")},singleLine=true)
+            Spacer(Modifier.width(8.dp))
+            Button(onClick={onSearchGroups(groupQuery)},enabled=!busy&&groupQuery.isNotBlank()){Text("جست‌وجو")}
+        }
+        if(publicGroups.isNotEmpty()){
+            Text("گروه‌های پیدا شده",Modifier.padding(start=16.dp,top=6.dp),fontWeight=FontWeight.Bold,color=Purple)
+            publicGroups.forEach{group->
+                Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),shape=RoundedCornerShape(14.dp)){
+                    Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                        Text("👥 ${group.title}",modifier=Modifier.weight(1f),fontWeight=FontWeight.Medium)
+                        TextButton(onClick={onJoinGroup(group)},enabled=!busy){Text("عضویت")}
+                    }
+                }
+            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
             OutlinedTextField(username,{username=it},Modifier.weight(1f),label={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true)
