@@ -578,8 +578,15 @@ class MainActivity:ComponentActivity(){
         worker.execute{
             try{val group=api.createGroup(s,title);val list=api.chats(s)
                 runOnUiThread{chats=list;busy=false;openChat(group)}}
-            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ساخت گروه ناموفق بود"}}
+            catch(e:Exception){runOnUiThread{busy=false;status=groupActionError(e,"ساخت گروه ناموفق بود")}}
         }
+    }
+
+    private fun groupActionError(error:Exception,fallback:String):String{
+        val raw=error.message.orEmpty()
+        return if(raw.contains("GROUP_MEMBERSHIP_LIMIT",true)||raw.contains("حداکثر می‌تواند عضو ۱۵۰ گروه",true))
+            "حداکثر می‌توانی عضو ۱۵۰ گروه باشی؛ برای عضویت جدید، اول از یک گروه خارج شو."
+        else raw.ifBlank{fallback}
     }
 
 
@@ -613,7 +620,7 @@ class MainActivity:ComponentActivity(){
             val list=api.chats(s)
             val directory=api.publicGroups(s)
             runOnUiThread{chats=list;publicDirectory=directory;busy=false;groupsScreen=false;openChat(IopoChat(group.id,group.title,"group"))}
-        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"عضویت در گروه ناموفق بود"}}}
+        }catch(e:Exception){runOnUiThread{busy=false;status=groupActionError(e,"عضویت در گروه ناموفق بود")}}}
     }
 
     private fun joinPublicGroup(group:IopoChat){
@@ -623,7 +630,7 @@ class MainActivity:ComponentActivity(){
             api.joinPublicGroup(s,group.id)
             val list=api.chats(s)
             runOnUiThread{chats=list;publicGroupResults=publicGroupResults.filterNot{it.id==group.id};busy=false;openChat(group)}
-        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"عضویت در گروه ناموفق بود"}}}
+        }catch(e:Exception){runOnUiThread{busy=false;status=groupActionError(e,"عضویت در گروه ناموفق بود")}}}
     }
 
     private fun newDirect(username:String){
