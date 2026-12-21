@@ -1845,7 +1845,7 @@ private fun SettingsView(
                     SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
                     SettingSwitch("اعلان تماس‌ها",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
                     SettingSwitch("اجازه دریافت تماس",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
-                    Text("اعلان‌های پس‌زمینه و تماس در زمان بسته‌بودن برنامه هنوز به سرویس پوش نوتیفیکیشن نیاز دارند.",fontSize=12.sp,color=Color.Gray)
+                    Text("وقتی داخل برنامه و گفتگو هستی، پیام فقط داخل خود برنامه نمایش داده می‌شود و اعلان سیستمی نمی‌آید. اعلان‌های پس‌زمینه در حالت بسته‌بودن برنامه به سرویس پوش نیاز دارند.",fontSize=12.sp,color=Color.Gray)
                 }
                 "ذخیره باتری" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     SettingSwitch("حالت ذخیره باتری",settings.batterySaver){onSave(settings.copy(batterySaver=it))}
@@ -1853,7 +1853,7 @@ private fun SettingsView(
                 }
                 "پوشه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     SettingSwitch("نمایش دسته‌بندی گفتگوها",settings.chatFoldersEnabled){onSave(settings.copy(chatFoldersEnabled=it))}
-                    Text("وضعیت این گزینه در حساب ذخیره می‌شود؛ فیلترهای پوشه‌ای هنوز به فهرست گفتگوها وصل نشده‌اند.",fontSize=12.sp,color=Color.Gray)
+                    Text("فیلترها فعال‌اند: «خصوصی» فقط گفتگوهای دونفره و «گروه‌ها» فقط گروه‌ها را نشان می‌دهد.",fontSize=12.sp,color=Color.Gray)
                 }
                 "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     SettingSwitch("دانلود خودکار با اینترنت همراه و وای‌فای",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
@@ -1871,7 +1871,7 @@ private fun SettingsView(
                             Text(title)
                         }
                     }
-                    Text("انتخاب در حساب ذخیره می‌شود؛ اعمال رنگ به حباب‌ها و پس‌زمینه همه گفتگوها هنوز مرحله بعدی است.",fontSize=12.sp,color=Color.Gray)
+                    Text("این انتخاب روی پس‌زمینه گفتگو و رنگ حباب پیام‌ها اعمال می‌شود.",fontSize=12.sp,color=Color.Gray)
                 }
                 "نشست‌های فعال" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(if(currentDeviceIsPrimary)"این دستگاه، دستگاه اصلی حساب است و همیشه می‌تواند دستگاه‌های دیگر را خارج کند." else "دستگاه اصلی قابل خارج‌کردن نیست. دستگاه‌های دیگر پس از ۱۰ روز اجازه مدیریت نشست‌ها را می‌گیرند.",fontSize=13.sp,color=Color.Gray)
