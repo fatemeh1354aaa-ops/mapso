@@ -76,6 +76,7 @@ class MainActivity:ComponentActivity(){
     private val api=SupabaseApi()
     private lateinit var store:SecureSessionStore
     private val worker=Executors.newSingleThreadExecutor()
+    private val realtimeWorker=Executors.newSingleThreadExecutor()
     private var realtime:SupabaseRealtime?=null
     private var callManager:WebRtcCallManager?=null
     private var activeCallId by mutableStateOf<String?>(null)
@@ -313,15 +314,15 @@ class MainActivity:ComponentActivity(){
             s,chatId,
             {
                 val current=active?.id
-                worker.execute{
+                realtimeWorker.execute{
                     try{
-                        if(current!=null && appVisible && active?.type=="direct")api.markChatRead(s,current)
                         val latestMessages=if(current!=null)api.messages(s,current) else null
-                        if(current!=null && latestMessages!=null)autoDownloadAttachments(latestMessages,s)
-                        val latestNotifications=api.notifications(s)
-                        runOnUiThread{
-                            if(current!=null && active?.id==current && latestMessages!=null)messages=latestMessages
-                            notificationItems=latestNotifications
+                        if(current!=null && latestMessages!=null){
+                            runOnUiThread{
+                                if(active?.id==current)messages=latestMessages
+                            }
+                            if(appVisible && active?.type=="direct")api.markChatRead(s,current)
+                            autoDownloadAttachments(latestMessages,s)
                         }
                     }catch(_:Exception){}
                 }
