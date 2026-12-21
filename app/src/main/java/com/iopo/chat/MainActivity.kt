@@ -421,9 +421,19 @@ class MainActivity:ComponentActivity(){
     private fun chooseReplyTarget(item:IopoMessage){replyTarget=if(item.id.isBlank())null else item}
     private fun forwardMessage(item:IopoMessage,target:IopoChat){
         val s=session?:return
-        if(item.type!="text"||item.deleted)return
+        if(item.deleted)return
         worker.execute{try{
-            api.send(s,target.id,"↪ پیام هدایت‌شده:\n"+item.body)
+            when(item.type){
+                "text" -> api.send(s,target.id,"↪ پیام هدایت‌شده:\n"+item.body)
+                "image","video","audio","file" -> {
+                    val path=item.attachmentPath?:error("مسیر پیوست پیدا نشد.")
+                    val url=api.signedAttachmentUrl(s,path)
+                    val bytes=java.net.URL(url).openStream().use{it.readBytes()}
+                    val extension=when(item.type){"image"->"jpg";"video"->"mp4";"audio"->"m4a";else->"bin"}
+                    api.sendAttachment(s,target.id,"forwarded.$extension",item.mimeType?: "application/octet-stream",bytes)
+                }
+                else -> error("هدایت این نوع پیام پشتیبانی نمی‌شود.")
+            }
             val rows=if(active?.id==target.id)api.messages(s,target.id) else null
             runOnUiThread{if(rows!=null)messages=rows;status="پیام به «"+target.title+"» هدایت شد."}
         }catch(e:Exception){runOnUiThread{status=e.message?:"هدایت پیام ناموفق بود"}}}
