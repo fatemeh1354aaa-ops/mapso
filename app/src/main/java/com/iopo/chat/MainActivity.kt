@@ -133,7 +133,13 @@ class MainActivity:ComponentActivity(){
                         return@execute
                     }
                     api.setPresence(current,true)
-                    runOnUiThread{if(active?.type=="direct")refreshPeerPresence()}
+                    val groupRows=active?.takeIf{it.type=="group"}?.let{api.groupMembers(current,it.id)}
+                    val directoryRows=if(groupsScreen)api.publicGroups(current) else null
+                    runOnUiThread{
+                        if(active?.type=="direct")refreshPeerPresence()
+                        if(groupRows!=null && active?.type=="group")groupMemberItems=groupRows
+                        if(directoryRows!=null && groupsScreen)publicDirectory=directoryRows
+                    }
                 }catch(_:Exception){}
             }
             lifecycleHandler.postDelayed(this,30_000)
@@ -1540,6 +1546,7 @@ private fun ChatView(
             }else{
                 Column(Modifier.weight(1f)){
                     Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                    if(chat.type=="group")Text("👥 ${groupMemberItems.size} عضو  ·  🟢 ${groupMemberItems.count{it.online}} آنلاین",color=Color.White.copy(alpha=.84f),fontSize=10.sp)
                     if(chat.type=="direct")Text(when{
                         presence==null -> "در حال بررسی وضعیت…"
                         presence.online -> "آنلاین"
@@ -1750,7 +1757,7 @@ private fun ChatView(
                         Row(Modifier.fillMaxWidth().padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){
                                 Text(member.displayName.ifBlank{member.username},fontWeight=FontWeight.SemiBold)
-                                Text("@"+member.username+" · "+member.role,fontSize=11.sp,color=Color.Gray)
+                                Text("@"+member.username+" · "+member.role+" · "+if(member.online)"آنلاین" else "آفلاین",fontSize=11.sp,color=if(member.online)Color(0xFF16834A) else Color.Gray)
                             }
                             if(canManage&&member.userId!=myId&&member.role!="owner"){
                                 Column(horizontalAlignment=Alignment.End){
