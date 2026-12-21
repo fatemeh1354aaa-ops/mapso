@@ -96,6 +96,8 @@ class MainActivity:ComponentActivity(){
     private var status by mutableStateOf("")
     private var chats by mutableStateOf<List<IopoChat>>(emptyList())
     private var publicGroupResults by mutableStateOf<List<IopoChat>>(emptyList())
+    private var publicDirectory by mutableStateOf<List<IopoPublicGroup>>(emptyList())
+    private var groupsScreen by mutableStateOf(false)
     private var active by mutableStateOf<IopoChat?>(null)
     private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
     private var replyTarget by mutableStateOf<IopoMessage?>(null)
@@ -161,6 +163,7 @@ class MainActivity:ComponentActivity(){
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
+                        groupsScreen -> GroupDirectoryView(publicDirectory,busy,status,::joinDirectoryGroup,{groupsScreen=false})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
@@ -181,7 +184,8 @@ class MainActivity:ComponentActivity(){
                         onProfile={openProfile()},
                         onSettings={menuScreen=false;settingsScreen=true},
                         onNotifications={menuScreen=false;loadNotifications()},
-                        onLogout={menuScreen=false;logout()}
+                        onLogout={menuScreen=false;logout()},
+                        onGroups={menuScreen=false;loadPublicDirectory()}
                     )
                     incomingCall?.let { invite ->
                         AlertDialog(
@@ -336,10 +340,11 @@ class MainActivity:ComponentActivity(){
                     runOnUiThread{messages=emptyList();replyTarget=null;activePeerBlocked=true;busy=false;status="این کاربر را مسدود کرده‌ای؛ برای ادامه گفتگو از منو رفع مسدودی کن."}
                 }else{
                     val rows=api.messages(s,chat.id)
+                    val members=if(chat.type=="group")api.groupMembers(s,chat.id) else emptyList()
                     if(chat.type=="direct")api.markChatRead(s,chat.id)
                     val refreshed=if(chat.type=="direct")api.messages(s,chat.id) else rows
                     val presence=peer?.let{api.presence(s,it)}
-                    runOnUiThread{messages=refreshed;peerPresence=presence;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
+                    runOnUiThread{messages=refreshed;peerPresence=presence;groupMemberItems=members;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
                 }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
@@ -587,6 +592,28 @@ class MainActivity:ComponentActivity(){
             val rows=api.searchPublicGroups(s,query)
             runOnUiThread{publicGroupResults=rows;busy=false;status=if(rows.isEmpty())"گروه عمومی‌ای پیدا نشد." else "${rows.size} گروه پیدا شد."}
         }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"جست‌وجوی گروه‌ها ناموفق بود"}}}
+    }
+
+    private fun loadPublicDirectory(){
+        val s=session?:return
+        groupsScreen=true
+        busy=true
+        worker.execute{try{
+            val rows=api.publicGroups(s)
+            runOnUiThread{publicDirectory=rows;busy=false;status=""}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت فهرست گروه‌ها ناموفق بود"}}}
+    }
+
+    private fun joinDirectoryGroup(group:IopoPublicGroup){
+        val s=session?:return
+        if(group.isMember){val chat=IopoChat(group.id,group.title,"group");groupsScreen=false;openChat(chat);return}
+        busy=true
+        worker.execute{try{
+            api.joinPublicGroup(s,group.id)
+            val list=api.chats(s)
+            val directory=api.publicGroups(s)
+            runOnUiThread{chats=list;publicDirectory=directory;busy=false;groupsScreen=false;openChat(IopoChat(group.id,group.title,"group"))}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"عضویت در گروه ناموفق بود"}}}
     }
 
     private fun joinPublicGroup(group:IopoChat){
@@ -1266,7 +1293,7 @@ private fun ChatsView(
 @Composable
 private fun IopoSideDrawer(
     visible:Boolean,displayName:String,email:String,avatar:String,chatCount:Int,
-    onDismiss:()->Unit,onProfile:()->Unit,onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit
+    onDismiss:()->Unit,onProfile:()->Unit,onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onGroups:()->Unit
 ){
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd){
         if(visible){
@@ -1320,6 +1347,7 @@ private fun IopoSideDrawer(
                         Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp,vertical=18.dp),
                         verticalArrangement=Arrangement.spacedBy(8.dp)
                     ){
+                        DrawerMenuItem("👥","گروه‌ها","دیدن تعداد اعضا و افراد آنلاین",onGroups)
                         DrawerMenuItem("👤","پروفایل من","عکس و اطلاعات حساب",onProfile)
                         DrawerMenuItem("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید",onNotifications)
                         DrawerMenuItem("⚙️","تنظیمات","ظاهر و تنظیمات برنامه",onSettings)
@@ -1336,6 +1364,36 @@ private fun IopoSideDrawer(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GroupDirectoryView(
+    groups:List<IopoPublicGroup>,busy:Boolean,status:String,onJoin:(IopoPublicGroup)->Unit,onBack:()->Unit
+){
+    Column(Modifier.fillMaxSize()){
+        Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
+            Text("گروه‌ها",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        }
+        Text("برای دیدن پیام‌های هر گروه، اول باید عضو آن شوی.",Modifier.padding(16.dp),color=Color.Gray)
+        if(groups.isEmpty()&&!busy)Text("گروه عمومی‌ای پیدا نشد.",Modifier.padding(18.dp),color=Color.Gray)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
+            items(groups,key={it.id}){group->
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp),shape=RoundedCornerShape(16.dp)){
+                    Column(Modifier.fillMaxWidth().padding(14.dp)){
+                        Text(group.title,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text("👥 ${group.memberCount} عضو    🟢 ${group.onlineCount} آنلاین",color=Color.Gray,fontSize=13.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick={onJoin(group)},enabled=!busy,modifier=Modifier.align(Alignment.End)){
+                            Text(if(group.isMember)"ورود به گروه" else "پیوستن")
+                        }
+                    }
+                }
+            }
+        }
+        StatusLine(status)
     }
 }
 
