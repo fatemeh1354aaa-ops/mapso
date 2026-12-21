@@ -42,7 +42,7 @@ class SupabaseApi {
     }
 
     fun sendMagicLink(email:String){
-        val redirect=URLEncoder.encode("iopo://login-callback","UTF-8")
+        val redirect=URLEncoder.encode("vlachat://login-callback","UTF-8")
         call("POST","/auth/v1/otp?redirect_to=$redirect",body=JSONObject().put("email",email.trim()).put("create_user",true))
     }
 
@@ -84,13 +84,13 @@ class SupabaseApi {
 
     fun updateEmail(s:IopoSession,email:String){
         require(email.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){ "ایمیل معتبر وارد کن." }
-        val redirect=URLEncoder.encode("iopo://login-callback","UTF-8")
+        val redirect=URLEncoder.encode("vlachat://login-callback","UTF-8")
         call("PUT","/auth/v1/user?redirect_to=$redirect",s.accessToken,JSONObject().put("email",email.trim()))
     }
 
     fun resendEmailVerification(s:IopoSession,email:String){
         require(email.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){ "ایمیل معتبر وارد کن." }
-        val redirect=URLEncoder.encode("iopo://login-callback","UTF-8")
+        val redirect=URLEncoder.encode("vlachat://login-callback","UTF-8")
         call("POST","/auth/v1/resend?redirect_to=$redirect",s.accessToken,
             JSONObject().put("type","signup").put("email",email.trim()))
     }
