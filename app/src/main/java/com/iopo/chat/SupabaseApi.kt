@@ -143,13 +143,9 @@ class SupabaseApi {
     }
 
     fun createGroup(s:IopoSession,title:String):IopoChat{
-        val x=JSONArray(call("POST","/rest/v1/chats?select=id,title,chat_type",s.accessToken,
-            JSONObject().put("chat_type","group").put("created_by",s.userId).put("title",title.trim()).put("visibility","public"),
-            "return=representation")).getJSONObject(0)
-        val id=x.getString("id")
-        call("POST","/rest/v1/chat_members",s.accessToken,
-            JSONObject().put("chat_id",id).put("user_id",s.userId).put("role","owner"),"return=minimal")
-        return IopoChat(id,x.optString("title",title),"group")
+        val x=JSONArray(call("POST","/rest/v1/rpc/create_public_group",s.accessToken,
+            JSONObject().put("p_title",title.trim()))).getJSONObject(0)
+        return IopoChat(x.getString("id"),x.optString("title",title.trim()),"group")
     }
 
 
