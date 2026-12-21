@@ -1557,7 +1557,8 @@ private fun ChatView(
                 TextButton(onClick={filePicker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎 فایل")}
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹" else "🎙")}\n                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
+                TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹" else "🎙")}
+                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
                 OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
                 IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
                     Icon(Icons.Default.Send,"ارسال",tint=Purple)
