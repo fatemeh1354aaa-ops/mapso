@@ -1346,15 +1346,18 @@ private fun IopoSideDrawer(
 private fun GroupDirectoryView(
     groups:List<IopoPublicGroup>,busy:Boolean,status:String,onJoin:(IopoPublicGroup)->Unit,onBack:()->Unit
 ){
+    var query by remember{mutableStateOf("")}
+    val visibleGroups=groups.filter{it.title.contains(query.trim(),ignoreCase=true)}
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
             Text("گروه‌ها",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
         }
         Text("برای دیدن پیام‌های هر گروه، اول باید عضو آن شوی.",Modifier.padding(16.dp),color=Color.Gray)
-        if(groups.isEmpty()&&!busy)Text("گروه عمومی‌ای پیدا نشد.",Modifier.padding(18.dp),color=Color.Gray)
+        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().padding(horizontal=12.dp),singleLine=true,label={Text("جست‌وجو در گروه‌های عمومی")})
+        if(visibleGroups.isEmpty()&&!busy)Text(if(query.isBlank())"گروه عمومی‌ای پیدا نشد." else "گروهی با این نام پیدا نشد.",Modifier.padding(18.dp),color=Color.Gray)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
-            items(groups,key={it.id}){group->
+            items(visibleGroups,key={it.id}){group->
                 Card(Modifier.fillMaxWidth().padding(vertical=5.dp),shape=RoundedCornerShape(16.dp)){
                     Column(Modifier.fillMaxWidth().padding(14.dp)){
                         Text(group.title,fontWeight=FontWeight.Bold,fontSize=17.sp)
