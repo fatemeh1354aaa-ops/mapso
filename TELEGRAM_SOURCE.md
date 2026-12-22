@@ -26,6 +26,12 @@ The adapted UI components are in `app/src/main/java/com/iopo/chat/MainActivity.k
   and read state. Long-pressing the complete bubble opens a context menu with quick
   reactions and copy, translate, reply, forward, edit, and delete actions where applicable.
   Those actions continue to call the app's existing handlers and Supabase-backed flows.
+- Bubble details now include spring scale feedback when the context menu opens, animated
+  wallpaper color changes, spring content-size transitions, animated reaction-summary
+  appearance, and refined asymmetric corners. The chat list continues to animate item
+  placement. Sent/read indicators use compact single/double checkmarks.
+  The current `IopoMessage` model has no message-created timestamp, so a message time is
+  intentionally not fabricated or displayed as if it came from the server.
 
 These are source-informed Compose ports, not direct transplants of Telegram's coupled
 Android View classes. Telegram's original message cell depends on its internal view
