@@ -405,7 +405,7 @@ class MainActivity:ComponentActivity(){
                 val invite=pendingGroupInvite
                 val joinedGroupId=if(ok&&invite!=null)try{api.acceptGroupInvite(s,invite)}catch(_:Exception){null}else null
                 val finalChats=if(ok&&invite!=null)api.chats(s)else list
-                runOnUiThread{customFolders=loadedFolders;folderMemberships=loadedFolderMembers;pendingGroupInvite=if(invite!=null)null else pendingGroupInvite;activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=finalChats;appSettings=prefs;notificationItems=notices;busy=false;if(joinedGroupId!=null)finalChats.firstOrNull{it.id==joinedGroupId}?.let{openChat(it)};if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
+                runOnUiThread{customFolders=loadedFolders;folderMemberships=loadedFolderMembers;pendingGroupInvite=if(invite!=null)null else pendingGroupInvite;activeDeviceIsPrimary=deviceIsPrimary;profilePhone=phone;profileOk=ok;chats=finalChats;appSettings=prefs;notificationItems=notices;busy=false;if(joinedGroupId!=null)finalChats.firstOrNull{it.id==joinedGroupId}?.let{openChat(it)};if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){
                 val message=e.message?:"خطا در دریافت اطلاعات"
                 if(message.contains("قبلاً از حساب خارج شده است")){
@@ -439,15 +439,17 @@ class MainActivity:ComponentActivity(){
         }
     }
 
-    private fun saveProfile(name:String,user:String,bio:String,avatarUri:Uri?){
+    private fun saveProfile(name:String,user:String,phone:String,bio:String,avatarUri:Uri?){
         val s=session?:return
         if(name.trim().length !in 2..40||user.length !in 3..24||!user.matches(Regex("[A-Za-z0-9_@]+"))||bio.length>160){
             status="نام، نام کاربری ۳ تا ۲۴ حرفی (با امکان @) و بیوگرافی حداکثر ۱۶۰ نویسه را بررسی کن.";return
         }
+        if(!phone.matches(Regex("^\\+[1-9][0-9]{7,14}$"))){status="شماره تلفن معتبر را با کد کشور وارد کن.";return}
         busy=true;status=""
         worker.execute{
             try{
                 api.saveProfile(s,name,user,bio)
+                api.updatePrivatePhone(s,phone.trim())
                 if(avatarUri!=null){
                     val mime=contentResolver.getType(avatarUri)?: "image/jpeg"
                     val bytes=contentResolver.openInputStream(avatarUri)?.use{it.readBytes()}?:error("خواندن عکس ممکن نشد.")
@@ -1474,20 +1476,23 @@ private fun EmailVerificationView(email:String,status:String,busy:Boolean,onRese
 }
 
 @Composable
-private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,Uri?)->Unit){
+private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,String,Uri?)->Unit){
     var name by remember{mutableStateOf("")}
+    var phone by remember{mutableStateOf("")}
     var username by remember{mutableStateOf("")}
     var bio by remember{mutableStateOf("")}
     var avatar by remember{mutableStateOf<Uri?>(null)}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){avatar=it}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
         Text("پروفایل خودت رو بساز",fontSize=25.sp,color=Purple,fontWeight=FontWeight.Bold)
-        Text("بدون ایمیل، شماره تلفن یا رمز عبور؛ فقط همین سه مورد.")
+        Text("برای ساخت پروفایل، شماره تلفن با کد کشور الزامی است.")
         Spacer(Modifier.height(18.dp))
         if(avatar!=null)AsyncImage(model=avatar,contentDescription="عکس پروفایل",modifier=Modifier.size(104.dp).clip(CircleShape))
         else Surface(Modifier.size(104.dp),shape=CircleShape,color=Pale){Box(contentAlignment=Alignment.Center){Text("＋",fontSize=40.sp,color=Purple)}}
         TextButton(onClick={picker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy){Text("انتخاب عکس پروفایل")}
         OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("نام نمایشی")},singleLine=true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره تلفن با کد کشور")},placeholder={Text("+4915123456789")},singleLine=true,supportingText={Text("شماره برای امنیت حساب لازم است و عمومی نمایش داده نمی‌شود.")})
         Spacer(Modifier.height(8.dp))
         var usernameErrorDismissed by remember{mutableStateOf(false)}
         val usernameTaken=status=="USERNAME_TAKEN" && !usernameErrorDismissed
@@ -1503,7 +1508,7 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(bio,{bio=it},Modifier.fillMaxWidth(),label={Text("بیوگرافی")},minLines=2,maxLines=4,supportingText={Text("${bio.length}/160")})
         Spacer(Modifier.height(12.dp))
-        Button(onClick={onSave(name,username,bio,avatar)},enabled=!busy,modifier=Modifier.fillMaxWidth()){
+        Button(onClick={onSave(name,username,phone,bio,avatar)},enabled=!busy&&phone.matches(Regex("^\\+[1-9][0-9]{7,14}$")),modifier=Modifier.fillMaxWidth()){
             Text(if(busy)"در حال ذخیره..." else "ورود به vlachat")
         }
         if(status!="USERNAME_TAKEN") StatusLine(status)
@@ -2330,17 +2335,14 @@ private fun SettingsView(
     var localStatus by remember{mutableStateOf("")}
     LaunchedEffect(page){if(page=="نشست‌های فعال")onLoadDevices()}
     val entries=listOf(
-        Triple("👤","عکس پروفایل، نام و شماره","مدیریت اطلاعات حساب"),
-        Triple("📱","تغییر شماره تلفن","به‌روزرسانی شماره"),
-        Triple("🔐","تأیید دومرحله‌ای","امنیت بیشتر برای حساب"),
+        Triple("👤","عکس پروفایل، نام و شماره","ویرایش اطلاعات حساب"),
+        Triple("🔔","اعلان‌ها","پیام‌ها و تماس‌ها"),
+        Triple("🔒","حریم خصوصی","مدیریت نمایش اطلاعات حساب"),
         Triple("🎨","ظاهر برنامه","حالت روشن و تاریک"),
-        Triple("🔔","اعلان‌ها","مدیریت اعلان پیام و تماس"),
-        Triple("🔋","ذخیره باتری","کاهش فعالیت‌های پس‌زمینه"),
         Triple("🗂️","پوشه گفتگوها","مرتب‌سازی گفتگوها"),
         Triple("💾","داده‌ها و ذخیره‌سازی","مدیریت دانلود و فضای مصرفی"),
         Triple("🖼️","پس‌زمینه گفتگوها","انتخاب ظاهر صفحه چت"),
-        Triple("💻","نشست‌های فعال","دستگاه‌های واردشده به حساب"),
-        Triple("✉️","تغییر ایمیل","مدیریت ایمیل ورود"),
+        Triple("🔋","ذخیره باتری","کاهش فعالیت‌های پس‌زمینه"),
         Triple("🚪","خروج از حساب","پایان نشست فعلی")
     )
     Column(Modifier.fillMaxSize()){
@@ -2390,27 +2392,15 @@ private fun SettingsView(
                     Text("عکس پروفایل، نام نمایشی و نام کاربری را از صفحه ویرایش پروفایل مدیریت کن.",color=Color.Gray)
                     Button(onClick=onOpenProfile,modifier=Modifier.fillMaxWidth()){Text("بازکردن ویرایش پروفایل")}
                 }
+                "حریم خصوصی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("شماره تلفن در پروفایل خصوصی ذخیره می‌شود و به‌صورت عمومی برای همه کاربران نمایش داده نمی‌شود.",color=Color.Gray)
+                    Text("برای حفظ امنیت حساب، نمایش عمومی شماره تلفن فعال نمی‌شود.",fontSize=12.sp,color=Purple)
+                }
                 "تغییر شماره تلفن" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("شماره فعلی: ${phone.ifBlank{"ثبت نشده"}}",fontWeight=FontWeight.Bold)
                     OutlinedTextField(phoneInput,{phoneInput=it},Modifier.fillMaxWidth(),label={Text("شماره جدید با کد کشور")},singleLine=true)
                     Button(onClick={onUpdatePhone(phoneInput)},enabled=!busy&&phoneInput.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ذخیره…" else "ذخیره شماره جدید")}
                     Text("بدون پیامک ذخیره می‌شود. چون مالکیت شماره جدید بررسی نمی‌شود، شماره تا زمان تأیید در سرویس مخابراتی قابل‌اعتماد محسوب نمی‌شود.",fontSize=12.sp,color=Color.Gray)
-                }
-                "تأیید دومرحله‌ای" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("رمز دوم مخصوص همین دستگاه",fontWeight=FontWeight.Bold,color=Purple)
-                    Text("این قفل محلی است و برای ورود به تنظیمات در این دستگاه استفاده می‌شود؛ جایگزین تأیید دومرحله‌ای سراسری حساب نیست.",fontSize=12.sp,color=Color.Gray)
-                    if(securityStore.hasPin()){
-                        Text("رمز دوم دستگاه فعال است.",color=Purple)
-                        OutlinedButton(onClick={securityStore.disablePin();unlocked=true}){Text("غیرفعال‌کردن رمز دوم دستگاه")}
-                    }else{
-                        OutlinedTextField(newPin,{newPin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("رمز ۶ رقمی")},singleLine=true)
-                        OutlinedTextField(confirmPin,{confirmPin=it.filter(Char::isDigit).take(6)},Modifier.fillMaxWidth(),label={Text("تکرار رمز")},singleLine=true)
-                        Button(onClick={
-                            if(newPin.length!=6)localStatus="رمز باید ۶ رقم باشد."
-                            else if(newPin!=confirmPin)localStatus="دو رمز یکسان نیستند."
-                            else try{securityStore.setPin(newPin);newPin="";confirmPin="";unlocked=true;localStatus="قفل محلی تنظیمات فعال شد."}catch(e:Exception){localStatus=e.message?:"ذخیره رمز ناموفق بود"}
-                        },modifier=Modifier.fillMaxWidth()){Text("فعال‌کردن رمز دوم")}
-                    }
                 }
                 "ظاهر برنامه" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
                     Text("حالت برنامه",fontWeight=FontWeight.Bold,color=Purple)
@@ -2449,41 +2439,6 @@ private fun SettingsView(
                         }
                     }
                     Text("این انتخاب روی پس‌زمینه گفتگو و رنگ حباب پیام‌ها اعمال می‌شود.",fontSize=12.sp,color=Color.Gray)
-                }
-                "نشست‌های فعال" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text(if(currentDeviceIsPrimary)"این دستگاه، دستگاه اصلی حساب است و همیشه می‌تواند دستگاه‌های دیگر را خارج کند." else "دستگاه اصلی قابل خارج‌کردن نیست. دستگاه‌های دیگر پس از ۱۰ روز اجازه مدیریت نشست‌ها را می‌گیرند.",fontSize=13.sp,color=Color.Gray)
-                    OutlinedButton(onClick=onLoadDevices,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("به‌روزرسانی فهرست دستگاه‌ها")}
-                    if(devices.isEmpty())Text("برای دیدن دستگاه‌های واردشده، فهرست را به‌روزرسانی کن.",color=Color.Gray)
-                    devices.forEach{device->
-                        val currentCreated=devices.firstOrNull{it.deviceId==currentDeviceId}?.createdAt?.let{try{java.time.Instant.parse(it)}catch(_:Exception){null}}
-                        val canManage=currentDeviceIsPrimary || (currentCreated?.isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(10)))==true)
-                        val createdLabel=try{java.text.SimpleDateFormat("yyyy/MM/dd",java.util.Locale.getDefault()).format(java.util.Date(java.time.Instant.parse(device.createdAt).toEpochMilli()))}catch(_:Exception){"نامشخص"}
-                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)){
-                            Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                                Text(device.deviceName.ifBlank{"دستگاه اندرویدی"},fontWeight=FontWeight.Bold)
-                                Text(if(device.isPrimary)"دستگاه اصلی · محافظت‌شده" else if(device.deviceId==currentDeviceId)"این دستگاه" else "دستگاه دیگر",fontSize=12.sp,color=Purple)
-                                Text("تاریخ ورود: $createdLabel",fontSize=11.sp,color=Color.Gray)
-                                Text("آخرین فعالیت: "+device.lastSeenAt.take(19).replace("T"," "),fontSize=11.sp,color=Color.Gray)
-                                if(device.deviceId!=currentDeviceId && !device.isPrimary){
-                                    if(canManage)TextButton(onClick={onRevokeDevice(device.deviceId)},enabled=!busy){Text("خارج کردن این دستگاه")}
-                                    else Text("این دستگاه پس از گذشت ۱۰ روز از زمان ورود خودش می‌تواند دستگاه‌های دیگر را خارج کند.",fontSize=11.sp,color=Color.Gray)
-                                }
-                            }
-                        }
-                    }
-                    Text("دستگاه خارج‌شده در بررسی بعدی اتصال، از حساب بیرون می‌رود.",fontSize=11.sp,color=Color.Gray)
-                }
-                "تغییر ایمیل" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("ایمیل فعلی: $email",fontWeight=FontWeight.Bold)
-                    Text(if(emailVerified)"✓ ایمیل فعلی تأیید شده است." else "⚠ ایمیل فعلی هنوز تأیید نشده است.",fontWeight=FontWeight.SemiBold,color=if(emailVerified)Color(0xFF16834A) else Color(0xFFB26A00))
-                    if(!emailVerified)OutlinedButton(onClick=onResendEmailVerification,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("ارسال دوباره لینک تأیید ایمیل فعلی")}
-                    if(pendingEmail.isNotBlank()){
-                        Text("در انتظار تأیید ایمیل جدید: $pendingEmail",fontWeight=FontWeight.Bold,color=Purple)
-                        Text("ایمیل فعلی تا وقتی لینک تأیید ایمیل جدید باز نشود، تغییر نمی‌کند.",fontSize=12.sp,color=Color.Gray)
-                    }
-                    OutlinedTextField(emailInput,{emailInput=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("ایمیل جدید")})
-                    Button(onClick={onUpdateEmail(emailInput)},enabled=!busy&&emailInput.contains("@")&&!emailInput.equals(email,ignoreCase=true)&&!emailInput.equals(pendingEmail,ignoreCase=true),modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ارسال…" else "ارسال لینک تأیید ایمیل جدید")}
-                    Text("پس از بازکردن لینک ارسالی، به vlachat برمی‌گردی. بسته به تنظیم امنیتی پروژه ممکن است تأیید ایمیل قدیمی و جدید لازم باشد.",fontSize=12.sp,color=Color.Gray)
                 }
                 "خروج از حساب" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("از حساب vlachat خارج می‌شوی و نشست این دستگاه پاک می‌شود.")
