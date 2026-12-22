@@ -2887,7 +2887,7 @@ private fun NotificationsView(
         if(items.isEmpty())Text("فعلاً اعلانی نداری.",Modifier.padding(20.dp),color=Color.Gray)
         LazyColumn(Modifier.fillMaxSize().padding(12.dp)){
             items(items){notice->
-                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).animateItem().clickable{onOpen(notice)},
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(notice)},
                     colors=CardDefaults.cardColors(containerColor=if(notice.read)Color.White else Pale)){
                     Column(Modifier.padding(14.dp)){
                         Text(notice.type.replace("_"," "),fontWeight=FontWeight.Bold)
