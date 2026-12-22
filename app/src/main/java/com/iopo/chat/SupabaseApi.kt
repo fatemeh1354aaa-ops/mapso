@@ -89,7 +89,7 @@ class SupabaseApi {
 
     fun saveProfile(s:IopoSession,name:String,username:String,bio:String){
         require(name.trim().length in 2..40){"نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد."}
-        require(username.matches(Regex("^[A-Za-z0-9_]{3,24}$"))){"نام کاربری باید ۳ تا ۲۴ حرف انگلیسی، عدد یا زیرخط باشد."}
+        require(username.matches(Regex("^[A-Za-z0-9_@]{3,24}$"))){"نام کاربری باید ۳ تا ۲۴ حرف انگلیسی، عدد، زیرخط یا @ باشد."}
         require(bio.length<=160){"بیوگرافی حداکثر ۱۶۰ نویسه باشد."}
         call("POST","/rest/v1/profiles?on_conflict=id",s.accessToken,
             JSONObject().put("id",s.userId).put("display_name",name.trim()).put("username",username.trim().lowercase()).put("bio",bio.trim()),
