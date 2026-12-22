@@ -4,16 +4,16 @@
     android:layout_height="wrap_content"
     android:background="?android:attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:minHeight="76dp"
+    android:minHeight="72dp"
     android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingTop="9dp"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
     android:paddingEnd="14dp"
-    android:paddingBottom="9dp">
+    android:paddingBottom="8dp">
 
     <FrameLayout
-        android:layout_width="52dp"
-        android:layout_height="52dp"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
         android:background="@drawable/bg_chat_avatar"
         android:clipToOutline="true">
 
@@ -30,7 +30,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:textColor="@color/purple_primary"
+            android:textColor="@color/telegram_blue"
             android:textSize="21sp"
             android:textStyle="bold" />
     </FrameLayout>
