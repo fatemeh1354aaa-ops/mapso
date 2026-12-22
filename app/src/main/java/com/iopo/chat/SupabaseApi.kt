@@ -183,16 +183,21 @@ class SupabaseApi {
 
     fun messages(s:IopoSession,chatId:String):List<IopoMessage>{
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,reply:messages!messages_reply_to_id_fkey(body),attachments(object_path,mime_type),reads:message_reads(user_id)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
+        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,attachments(object_path,mime_type),reads:message_reads(user_id)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
+        val replyIds=(0 until rows.length()).mapNotNull{rows.getJSONObject(it).optString("reply_to_id").takeIf{v->v.isNotBlank()&&v!="null"}}.distinct()
+        val replyBodies=if(replyIds.isEmpty())emptyMap() else {
+            val inValue=URLEncoder.encode("("+replyIds.joinToString(",")+")","UTF-8")
+            val replyRows=JSONArray(call("GET","/rest/v1/messages?select=id,body&id=in.$inValue",s.accessToken))
+            (0 until replyRows.length()).associate{val row=replyRows.getJSONObject(it);row.getString("id") to row.optString("body")}
+        }
         return (0 until rows.length()).map{ index ->
             val x=rows.getJSONObject(index)
             val a=x.optJSONArray("attachments")?.optJSONObject(0)
-            val reply=x.optJSONObject("reply")
             IopoMessage(x.getString("id"),x.getString("sender_id"),
                 if(x.isNull("body")) "" else x.optString("body"),
                 x.optString("message_type","text"),a?.optString("object_path"),a?.optString("mime_type"),
                 x.optString("reply_to_id").takeIf{it.isNotBlank()},
-                reply?.optString("body")?.takeIf{it.isNotBlank()},
+                x.optString("reply_to_id").takeIf{it.isNotBlank()&&it!="null"}?.let{replyBodies[it]?.takeIf{body->body.isNotBlank()}},
                 !x.isNull("edited_at"),!x.isNull("deleted_for_everyone_at"),(x.optJSONArray("reads")?.let{reads->(0 until reads.length()).any{reads.getJSONObject(it).optString("user_id")!=s.userId}}?:false))
         }
     }
