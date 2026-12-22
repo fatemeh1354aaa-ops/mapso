@@ -151,7 +151,10 @@ class MainActivity:ComponentActivity(){
         localDeviceId=getSharedPreferences("iopo_device",MODE_PRIVATE).getString("id",null)?:java.util.UUID.randomUUID().toString().also{getSharedPreferences("iopo_device",MODE_PRIVATE).edit().putString("id",it).apply()}
         session=store.load()
         val isAuthCallback=intent?.data?.let{it.scheme=="vlachat"&&it.host=="login-callback"}==true
-        if(isAuthCallback) handleIntent(intent) else if(session!=null) refreshSession()
+        if(isAuthCallback) handleIntent(intent) else {
+            if(intent?.data?.host=="group-invite")handleIntent(intent)
+            if(session!=null)refreshSession()
+        }
         setContent{
             val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
             MaterialTheme(colorScheme=scheme){
