@@ -192,7 +192,6 @@ class MainActivity:ComponentActivity(){
                             {speakerEnabled=!speakerEnabled;callManager?.setSpeakerEnabled(speakerEnabled)},
                             {endCall(true)}
                         )
-                        busy && session==null -> CenterText("در حال اتصال به vlachat...")
                         session==null -> CenterText("در حال ساخت فضای امن vlachat…")
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
@@ -348,14 +347,18 @@ class MainActivity:ComponentActivity(){
                 if(avatarUri!=null){
                     val mime=contentResolver.getType(avatarUri)?: "image/jpeg"
                     val bytes=contentResolver.openInputStream(avatarUri)?.use{it.readBytes()}?:error("خواندن عکس ممکن نشد.")
-                    api.uploadAvatar(s,"profile",mime,bytes)
                 }
                 api.saveProfile(s,name,user,bio)
+                if(avatarUri!=null){
+                    val mime=contentResolver.getType(avatarUri)?: "image/jpeg"
+                    val bytes=contentResolver.openInputStream(avatarUri)?.use{it.readBytes()}?:error("خواندن عکس ممکن نشد.")
+                    api.uploadAvatar(s,"profile",mime,bytes)
+                }
                 val list=api.chats(s)
                 val prefs=api.getSettings(s)
                 val notices=api.notifications(s)
                 runOnUiThread{
-                    profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false
+                    profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;busy=false
                     status="پروفایل ذخیره شد.";startRealtime(null);startPresenceHeartbeat();startPresenceHeartbeat()
                 }
             }
