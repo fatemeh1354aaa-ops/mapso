@@ -5,24 +5,11 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.View;
-import android.os.Handler;
-import android.os.Looper;
-import java.util.Random;
 
 public final class AudioWaveView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Random random = new Random();
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final float[] levels = new float[42];
     private boolean recording = false;
-    private final Runnable animate = new Runnable() {
-        @Override public void run() {
-            if (!recording) return;
-            for (int i = 0; i < levels.length; i++) levels[i] = 0.12f + random.nextFloat() * 0.88f;
-            invalidate();
-            handler.postDelayed(this, 85L);
-        }
-    };
-    private float[] levels = new float[36];
 
     public AudioWaveView(Context context) {
         super(context);
@@ -40,31 +27,27 @@ public final class AudioWaveView extends View {
     }
 
     private void init() {
-        paint.setColor(0xFF9C27B0);
-        paint.setStrokeWidth(dp(3));
+        paint.setColor(0xFF3390EC);
+        paint.setStrokeWidth(dp(2.6f));
         paint.setStrokeCap(Paint.Cap.ROUND);
-        for (int i = 0; i < levels.length; i++) levels[i] = 0.2f + random.nextFloat() * 0.8f;
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
     }
 
     public void setRecording(boolean active) {
-        if (recording == active) return;
         recording = active;
-        handler.removeCallbacks(animate);
-        if (recording) handler.post(animate);
-        else invalidate();
+        invalidate();
+    }
+
+    public void setLevel(float level) {
+        float bounded = Math.max(0.035f, Math.min(1f, (float) Math.sqrt(Math.max(0f, level))));
+        System.arraycopy(levels, 1, levels, 0, levels.length - 1);
+        levels[levels.length - 1] = bounded;
+        invalidate();
     }
 
     @Override protected void onDetachedFromWindow() {
         recording = false;
-        handler.removeCallbacks(animate);
         super.onDetachedFromWindow();
-    }
-
-    public void setLevel(float level) {
-        float bounded = Math.max(0f, Math.min(1f, level));
-        System.arraycopy(levels, 1, levels, 0, levels.length - 1);
-        levels[levels.length - 1] = Math.max(0.12f, bounded);
-        invalidate();
     }
 
     @Override
@@ -73,8 +56,11 @@ public final class AudioWaveView extends View {
         float centerY = getHeight() / 2f;
         float step = getWidth() / (float) levels.length;
         for (int i = 0; i < levels.length; i++) {
-            float half = Math.max(dp(2), levels[i] * getHeight() * 0.44f);
+            float normalized = levels[i];
+            float half = Math.max(dp(1.5f), normalized * getHeight() * 0.46f);
             float x = i * step + step / 2f;
+            int color = recording && i >= levels.length - 5 ? 0xFF2478C8 : 0xFF3390EC;
+            paint.setColor(color);
             canvas.drawLine(x, centerY - half, x, centerY + half, paint);
         }
     }
