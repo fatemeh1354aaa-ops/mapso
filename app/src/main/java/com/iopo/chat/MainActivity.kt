@@ -937,7 +937,7 @@ class MainActivity:ComponentActivity(){
         }
     }
 
-    private fun uploadPickedAttachment(uri:Uri){
+    private fun uploadPickedAttachment(uri:Uri,caption:String=""){
         val s=session?:return
         val chat=active?:return
         busy=true
@@ -962,7 +962,7 @@ class MainActivity:ComponentActivity(){
                         output.write(buffer,0,count)
                     }
                 }
-                api.sendAttachment(s,chat.id,name,mime,output.toByteArray())
+                api.sendAttachment(s,chat.id,name,mime,output.toByteArray(),caption)
                 val rows=api.messages(s,chat.id)
                 runOnUiThread{if(active?.id==chat.id)messages=rows;busy=false;status="فایل ارسال شد."}
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال فایل ناموفق بود"}}
@@ -1745,7 +1745,7 @@ private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,presence:IopoPresence?,
     onBack:()->Unit,onSend:(String,Boolean)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
-    onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
+    onUpload:(Uri,String)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,
     reactionSummaries:Map<String,String>,onSchedule:(String,String,Boolean)->Unit,
@@ -1777,10 +1777,12 @@ private fun ChatView(
     var scheduleDate by remember{mutableStateOf(java.time.LocalDate.now().plusDays(1).toString())}
     var scheduleTime by remember{mutableStateOf("19:00")}
     val visibleItems=if(searchQuery.trim().isEmpty())items else items.filter{it.body.contains(searchQuery.trim(),true)}
-    val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
-    val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
-    val musicPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
-    val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
+    var pendingAttachment by remember{mutableStateOf<Uri?>(null)}
+    var attachmentCaption by remember{mutableStateOf("")}
+    val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
+    val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
+    val musicPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
+    val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
     val chatContext=LocalContext.current
     var speechStatus by remember{mutableStateOf("")}
     val speechLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
@@ -1908,6 +1910,15 @@ private fun ChatView(
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal=8.dp)){
+            if(pendingAttachment!=null){
+                Surface(Modifier.fillMaxWidth().padding(bottom=6.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant){
+                    Column(Modifier.padding(10.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically){Text("پیوست آماده ارسال",Modifier.weight(1f),fontWeight=FontWeight.SemiBold);IconButton(onClick={pendingAttachment=null;attachmentCaption=""}){Icon(Icons.Default.Close,"حذف")}}
+                        OutlinedTextField(value=attachmentCaption,onValueChange={attachmentCaption=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("توضیح فایل (اختیاری)")},maxLines=3)
+                        TextButton(onClick={pendingAttachment?.let{onUpload(it,attachmentCaption)};pendingAttachment=null;attachmentCaption=""},enabled=!busy){Text("ارسال فایل")}
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 OutlinedTextField(
                     value=draft,onValueChange={draft=it},
@@ -1915,8 +1926,8 @@ private fun ChatView(
                     placeholder={Text("پیامت را بنویس...")},
                     minLines=1,maxLines=5
                 )
-                IconButton(onClick={onSend(draft,silentSend);draft=""},enabled=!busy&&draft.isNotBlank(),modifier=Modifier.size(50.dp)){
-                    Icon(Icons.Default.Send,"ارسال",tint=Purple)
+                IconButton(onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else onToggleRecording()},enabled=!busy,modifier=Modifier.size(50.dp)){
+                    Icon(if(draft.isNotBlank()) Icons.AutoMirrored.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال" else "ضبط ویس",tint=Purple)
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
