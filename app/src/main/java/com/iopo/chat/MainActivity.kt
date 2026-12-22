@@ -275,9 +275,9 @@ class MainActivity:ComponentActivity(){
                 val loadedFolders=if(ok)api.folders(s)else emptyList()
                 val loadedFolderMembers=if(ok)api.folderMemberships(s)else emptyMap()
                 val invite=pendingGroupInvite
-                if(ok&&invite!=null){try{api.acceptGroupInvite(s,invite)}catch(_:Exception){}}
+                val joinedGroupId=if(ok&&invite!=null)try{api.acceptGroupInvite(s,invite)}catch(_:Exception){null}else null
                 val finalChats=if(ok&&invite!=null)api.chats(s)else list
-                runOnUiThread{customFolders=loadedFolders;folderMemberships=loadedFolderMembers;pendingGroupInvite=if(invite!=null)null else pendingGroupInvite;activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=finalChats;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
+                runOnUiThread{customFolders=loadedFolders;folderMemberships=loadedFolderMembers;pendingGroupInvite=if(invite!=null)null else pendingGroupInvite;activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=finalChats;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(joinedGroupId!=null)finalChats.firstOrNull{it.id==joinedGroupId}?.let{openChat(it)};if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){
                 val message=e.message?:"خطا در دریافت اطلاعات"
                 if(message.contains("قبلاً از حساب خارج شده است")){
@@ -2215,5 +2215,54 @@ private fun CenterText(text:String){
             Spacer(Modifier.height(12.dp))
             Text(text)
         }
+    }
+}
+
+
+@Composable
+private fun ShowcaseView(
+    items:List<String>,status:String,busy:Boolean,
+    onPublish:(String,String)->Unit,onBack:()->Unit
+){
+    var showComposer by remember{mutableStateOf(false)}
+    var itemType by remember{mutableStateOf("story")}
+    var body by remember{mutableStateOf("")}
+    Column(Modifier.fillMaxSize().background(Color(0xFFF8F7FA))){
+        Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
+            Text("ویترین vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick={showComposer=true}){Text("＋ انتشار",color=Color.White)}
+        }
+        Text("استوری‌ها و پست‌های کاربران",Modifier.padding(16.dp),fontWeight=FontWeight.Bold,color=Purple)
+        if(items.isEmpty())Text("هنوز چیزی در ویترین منتشر نشده.",Modifier.padding(18.dp),color=Color.Gray)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
+            items(items){entry->
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp),shape=RoundedCornerShape(16.dp)){
+                    Column(Modifier.fillMaxWidth().padding(16.dp)){
+                        Text(if(entry.startsWith("story:"))"استوری" else "پست",color=Purple,fontWeight=FontWeight.Bold)
+                        Text(entry.substringAfter(": ").ifBlank{entry},Modifier.padding(top=8.dp))
+                    }
+                }
+            }
+        }
+        StatusLine(status)
+    }
+    if(showComposer){
+        AlertDialog(
+            onDismissRequest={showComposer=false},
+            title={Text("انتشار در ویترین")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        FilterChip(selected=itemType=="story",onClick={itemType="story"},label={Text("استوری ۲۴ ساعته")})
+                        FilterChip(selected=itemType=="post",onClick={itemType="post"},label={Text("پست")})
+                    }
+                    OutlinedTextField(body,{body=it},label={Text("متن")},minLines=3)
+                }
+            },
+            confirmButton={TextButton(enabled=body.isNotBlank()&&!busy,onClick={onPublish(itemType,body.trim());body="";showComposer=false}){Text("انتشار")}},
+            dismissButton={TextButton(onClick={showComposer=false}){Text("لغو")}}
+        )
     }
 }
