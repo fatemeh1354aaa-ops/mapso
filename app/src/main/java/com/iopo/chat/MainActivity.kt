@@ -101,7 +101,9 @@ class MainActivity:ComponentActivity(){
     private var folderMemberships by mutableStateOf<Map<String,Set<String>>>(emptyMap())
     private var reactionSummaries by mutableStateOf<Map<String,String>>(emptyMap())
     private var showcaseScreen by mutableStateOf(false)
-    private var showcaseItems by mutableStateOf<List<String>>(emptyList())
+    private var showcaseItems by mutableStateOf<List<IopoShowcasePost>>(emptyList())
+    private var showcaseComments by mutableStateOf<List<IopoShowcaseComment>>(emptyList())
+    private var selectedShowcasePost by mutableStateOf<String?>(null)
     private var pendingGroupInvite by mutableStateOf<String?>(null)
     private var groupsScreen by mutableStateOf(false)
     private var active by mutableStateOf<IopoChat?>(null)
@@ -178,7 +180,7 @@ class MainActivity:ComponentActivity(){
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         groupsScreen -> GroupDirectoryView(publicDirectory,busy,status,::joinDirectoryGroup,{groupsScreen=false})
-                        showcaseScreen -> ShowcaseView(showcaseItems,status,busy,::publishShowcaseItem,{showcaseScreen=false;showcaseItems=emptyList()})
+                        showcaseScreen -> ShowcaseView(showcaseItems,status,busy,::publishShowcaseItem,::toggleShowcaseLike,::openShowcaseComments,selectedShowcasePost,showcaseComments,::addShowcaseComment,{showcaseScreen=false;showcaseItems=emptyList();selectedShowcasePost=null;showcaseComments=emptyList()},{selectedShowcasePost=null;showcaseComments=emptyList()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
@@ -631,19 +633,17 @@ class MainActivity:ComponentActivity(){
         }catch(e:Exception){runOnUiThread{status=e.message?:"افزودن به پوشه ناموفق بود"}}}
     }
 
-    private fun loadShowcase(){
+    private fun loadShowcase(){val s=session?:return;worker.execute{try{val rows=api.showcase(s);runOnUiThread{showcaseItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت ویترین ناموفق بود"}}}}
+    private fun publishShowcaseItem(type:String,body:String,uri:Uri?){
         val s=session?:return
-        worker.execute{try{val rows=api.showcase(s);runOnUiThread{showcaseItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت ویترین ناموفق بود"}}}
-    }
-
-    private fun publishShowcaseItem(type:String,body:String){
-        val s=session?:return
-        worker.execute{try{
-            api.publishShowcase(s,type,body)
-            val rows=api.showcase(s)
-            runOnUiThread{showcaseItems=rows;status="در ویترین منتشر شد."}
+        worker.execute{try{val media=uri?.let{u->val mime=contentResolver.getType(u)?: "image/jpeg";val bytes=contentResolver.openInputStream(u)?.use{it.readBytes()}?:error("خواندن تصویر ناموفق بود.");api.uploadShowcaseMedia(s,"showcase",mime,bytes)}
+            api.publishShowcase(s,type,body,media);val rows=api.showcase(s);runOnUiThread{showcaseItems=rows;status="در ویترین منتشر شد."}
         }catch(e:Exception){runOnUiThread{status=e.message?:"انتشار ناموفق بود"}}}
     }
+    private fun toggleShowcaseLike(post:IopoShowcasePost){val s=session?:return;worker.execute{try{api.toggleShowcaseLike(s,post.id,post.liked);val rows=api.showcase(s);runOnUiThread{showcaseItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"ثبت پسند ناموفق بود"}}}}
+    private fun openShowcaseComments(post:IopoShowcasePost){val s=session?:return;selectedShowcasePost=post.id;worker.execute{try{val rows=api.showcaseComments(s,post.id);runOnUiThread{showcaseComments=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت دیدگاه‌ها ناموفق بود"}}}}
+    private fun addShowcaseComment(body:String){val s=session?:return;val id=selectedShowcasePost?:return;worker.execute{try{api.addShowcaseComment(s,id,body);val cs=api.showcaseComments(s);val ps=api.showcase();runOnUiThread{showcaseComments=cs;showcaseItems=ps;status="دیدگاه ثبت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"ثبت دیدگاه ناموفق بود"}}}}
+
 
     private fun scheduleCurrentMessage(body:String,sendAt:String,silent:Boolean){
         val s=session?:return;val chat=active?:return
@@ -2227,49 +2227,29 @@ private fun CenterText(text:String){
 
 
 @Composable
-private fun ShowcaseView(
-    items:List<String>,status:String,busy:Boolean,
-    onPublish:(String,String)->Unit,onBack:()->Unit
-){
-    var showComposer by remember{mutableStateOf(false)}
-    var itemType by remember{mutableStateOf("story")}
-    var body by remember{mutableStateOf("")}
-    Column(Modifier.fillMaxSize().background(Color(0xFFF8F7FA))){
-        Row(Modifier.fillMaxWidth().background(Purple).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
-            Text("ویترین vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick={showComposer=true}){Text("＋ انتشار",color=Color.White)}
-        }
-        Text("استوری‌ها و پست‌های کاربران",Modifier.padding(16.dp),fontWeight=FontWeight.Bold,color=Purple)
-        if(items.isEmpty())Text("هنوز چیزی در ویترین منتشر نشده.",Modifier.padding(18.dp),color=Color.Gray)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
-            items(items){entry->
-                Card(Modifier.fillMaxWidth().padding(vertical=5.dp),shape=RoundedCornerShape(16.dp)){
-                    Column(Modifier.fillMaxWidth().padding(16.dp)){
-                        Text(if(entry.startsWith("story:"))"استوری" else "پست",color=Purple,fontWeight=FontWeight.Bold)
-                        Text(entry.substringAfter(": ").ifBlank{entry},Modifier.padding(top=8.dp))
-                    }
-                }
-            }
-        }
-        StatusLine(status)
-    }
-    if(showComposer){
-        AlertDialog(
-            onDismissRequest={showComposer=false},
-            title={Text("انتشار در ویترین")},
-            text={
-                Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        FilterChip(selected=itemType=="story",onClick={itemType="story"},label={Text("استوری ۲۴ ساعته")})
-                        FilterChip(selected=itemType=="post",onClick={itemType="post"},label={Text("پست")})
-                    }
-                    OutlinedTextField(body,{body=it},label={Text("متن")},minLines=3)
-                }
-            },
-            confirmButton={TextButton(enabled=body.isNotBlank()&&!busy,onClick={onPublish(itemType,body.trim());body="";showComposer=false}){Text("انتشار")}},
-            dismissButton={TextButton(onClick={showComposer=false}){Text("لغو")}}
-        )
-    }
+private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean,onPublish:(String,String,Uri?)->Unit,onLike:(IopoShowcasePost)->Unit,onComments:(IopoShowcasePost)->Unit,selected:String?,comments:List<IopoShowcaseComment>,onAddComment:(String)->Unit,onBack:()->Unit,onCloseComments:()->Unit){
+ var compose by remember{mutableStateOf(false)};var type by remember{mutableStateOf("post")};var body by remember{mutableStateOf("")};var picked by remember{mutableStateOf<Uri?>(null)};var draft by remember{mutableStateOf("")}
+ val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){picked=it}
+ Column(Modifier.fillMaxSize().background(Color.White)){
+  Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Text("vlachat",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=Purple);Spacer(Modifier.weight(1f));IconButton(onClick={compose=true}){Icon(Icons.Default.AddBox,"انتشار")}}
+  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)){
+   Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable{compose=true}){Box(Modifier.size(70.dp).border(2.dp,Color.LightGray,CircleShape),contentAlignment=Alignment.Center){Text("＋",fontSize=28.sp,color=Purple)};Text("داستان شما",fontSize=11.sp)}
+   posts.filter{it.type=="story"}.forEach{p->Column(horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(70.dp).border(3.dp,Brush.sweepGradient(listOf(Purple,Color.Magenta,Color.Yellow,Purple)),CircleShape).padding(4.dp),contentAlignment=Alignment.Center){if(p.avatarUrl!=null)coil.compose.AsyncImage(p.avatarUrl,null,Modifier.fillMaxSize().clip(CircleShape))else Text(p.username.take(1),color=Purple)};Text(p.username.take(10),fontSize=11.sp)}}
+  }
+  Divider()
+  LazyColumn(Modifier.weight(1f)){items(posts.filter{it.type=="post"},key={it.id}){p->
+   Column(Modifier.fillMaxWidth()){
+    Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){if(p.avatarUrl!=null)coil.compose.AsyncImage(p.avatarUrl,null,Modifier.size(38.dp).clip(CircleShape))else Box(Modifier.size(38.dp).background(Color(0xFFEDE7F6),CircleShape),contentAlignment=Alignment.Center){Text(p.username.take(1),color=Purple)};Column(Modifier.weight(1f).padding(start=9.dp)){Text(p.username,fontWeight=FontWeight.Bold);Text(p.displayName,fontSize=11.sp,color=Color.Gray)};Icon(Icons.Default.MoreHoriz,"بیشتر")}
+    if(p.mediaPath!=null)Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Color(0xFFECE7F2)),contentAlignment=Alignment.Center){Text("عکس پست",color=Purple)}else Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Brush.linearGradient(listOf(Color(0xFFEDE7F6),Color(0xFFF9E8EF),Color(0xFFE8EEF8)))),contentAlignment=Alignment.Center){Text(p.body,Modifier.padding(24.dp),fontSize=22.sp,color=Color(0xFF34264B),textAlign=TextAlign.Center)}
+    Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={onLike(p)}){Icon(if(p.liked)Icons.Default.Favorite else Icons.Default.FavoriteBorder,"پسند",tint=if(p.liked)Color.Red else Color.Black)};IconButton(onClick={onComments(p)}){Icon(Icons.Default.ModeComment,"دیدگاه")};Spacer(Modifier.weight(1f));IconButton(onClick={}){Icon(Icons.Default.BookmarkBorder,"ذخیره")}}
+    Text(p.likeCount.toString()+" پسند",Modifier.padding(horizontal=14.dp),fontWeight=FontWeight.Bold,fontSize=12.sp)
+    if(p.body.isNotBlank())Text(p.username+"  "+p.body,Modifier.padding(horizontal=14.dp,vertical=4.dp),fontSize=13.sp)
+    Text("دیدن "+p.commentCount+" دیدگاه",Modifier.clickable{onComments(p)}.padding(14.dp),fontSize=12.sp,color=Color.Gray);Divider()
+   }
+  }}
+  Row(Modifier.fillMaxWidth().border(0.5.dp,Color.LightGray).padding(10.dp),horizontalArrangement=Arrangement.SpaceEvenly){Icon(Icons.Default.Home,"خانه");Icon(Icons.Default.Search,"جست‌وجو");Icon(Icons.Default.AddCircleOutline,"انتشار",Modifier.clickable{compose=true});Icon(Icons.Default.VideoLibrary,"ویدیو");Icon(Icons.Default.Person,"پروفایل")}
+  StatusLine(status)
+ }
+ if(compose)AlertDialog(onDismissRequest={compose=false},title={Text("انتشار در ویترین")},text={Column{Row{FilterChip(type=="post",{type="post"},{Text("پست")});FilterChip(type=="story",{type="story"},{Text("استوری")})};OutlinedTextField(body,{body=it},label={Text("متن یا کپشن")});OutlinedButton(onClick={picker.launch("image/*")}){Text(if(picked==null)"انتخاب عکس" else "عکس انتخاب شد")}}},confirmButton={TextButton(enabled=(body.isNotBlank()||picked!=null)&&!busy,onClick={onPublish(type,body,picked);compose=false;body="";picked=null}){Text("انتشار")}},dismissButton={TextButton(onClick={compose=false}){Text("لغو")}})
+ if(selected!=null)AlertDialog(onDismissRequest=onCloseComments,title={Text("دیدگاه‌ها")},text={Column(Modifier.heightIn(max=420.dp)){LazyColumn(Modifier.weight(1f,false)){items(comments,key={it.id}){c->Column(Modifier.padding(vertical=5.dp)){Text(c.username,fontWeight=FontWeight.Bold);Text(c.body)}}};OutlinedTextField(draft,{draft=it},placeholder={Text("دیدگاهت را بنویس...")})}},confirmButton={TextButton(enabled=draft.isNotBlank()&&!busy,onClick={onAddComment(draft);draft=""}){Text("ارسال")}},dismissButton={TextButton(onClick={onCloseComments;draft=""}){Text("بستن")}})
 }
