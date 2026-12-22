@@ -1622,7 +1622,19 @@ private fun ChatsView(
                 }
             )
             StatusLine(status)
-            // Telegram-style chat list keeps the conversation area full-height; other sections remain in the drawer.
+            Divider(color=Color(0xFFE7EBEF),thickness=0.7.dp)
+            Row(Modifier.fillMaxWidth().height(62.dp).background(Color.White).navigationBarsPadding(),verticalAlignment=Alignment.CenterVertically){
+                @Composable fun NavItem(icon:String,label:String,selected:Boolean,onClick:()->Unit){
+                    Column(Modifier.weight(1f).fillMaxHeight().clickable(onClick=onClick).padding(top=7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                        Text(icon,fontSize=20.sp,color=if(selected)TelegramBlue else Color(0xFF84909A))
+                        Text(label,fontSize=10.sp,color=if(selected)TelegramBlue else Color(0xFF84909A),fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+                NavItem("▤","گفتگوها",true){}
+                NavItem("♙","مخاطبین",false){showDirectDialog=true}
+                NavItem("◉","داستان‌ها",false,onShowcase)
+                NavItem("⚙","تنظیمات",false,onSettings)
+            }
         }
         DropdownMenu(expanded=showNewMenu,onDismissRequest={showNewMenu=false}){
             DropdownMenuItem(text={Text("گفتگوی خصوصی جدید")},onClick={showNewMenu=false;showDirectDialog=true})
@@ -2072,9 +2084,9 @@ private fun ChatView(
                 TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
             }
         }
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=7.dp, vertical=6.dp)){
+        Column(Modifier.fillMaxWidth().background(Color.White).padding(start=6.dp,end=6.dp,top=7.dp,bottom=5.dp)){
             if(pendingAttachment!=null){
-                Surface(Modifier.fillMaxWidth().padding(bottom=6.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant){
+                Surface(Modifier.fillMaxWidth().padding(bottom=7.dp),shape=RoundedCornerShape(16.dp),color=Color(0xFFF1F3F5)){
                     Column(Modifier.padding(10.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text("پیش‌نمایش پیوست",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
@@ -2096,88 +2108,54 @@ private fun ChatView(
             if(isRecording){
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
                     Text(if(voiceLocked)"ضبط قفل شده؛ برای ارسال لمس کن" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط؛ برای قفل به بالا بکش",color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else TelegramBlue,fontSize=12.sp)
-                    AndroidView(
-                        factory={context->AudioWaveView(context).apply{setRecording(true)}},
-                        update={it.setRecording(true)},
-                        modifier=Modifier.weight(1f).height(34.dp).padding(horizontal=8.dp)
-                    )
+                    AndroidView(factory={context->AudioWaveView(context).apply{setRecording(true)}},update={it.setRecording(true)},modifier=Modifier.weight(1f).height(34.dp).padding(horizontal=8.dp))
                     TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو",color=TelegramBlue)}
                     if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال",color=TelegramBlue)}
                 }
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Box{
-                    IconButton(onClick={attachmentMenu=true},enabled=!busy,modifier=Modifier.size(46.dp)){
+                    IconButton(onClick={attachmentMenu=true},enabled=!busy,modifier=Modifier.size(42.dp)){
                         Text("📎",fontSize=23.sp,color=TelegramBlue)
                     }
                     DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
-                        AndroidView(
-                            factory={ctx->
-                                LayoutInflater.from(ctx).inflate(R.layout.bottom_sheet_attach,null,false).apply {
-                                    findViewById<android.view.View>(R.id.btnAttachCamera).visibility=android.view.View.GONE
-                                    findViewById<android.view.View>(R.id.btnAttachContact).visibility=android.view.View.GONE
-                                    findViewById<android.view.View>(R.id.btnAttachGallery).setOnClickListener {
-                                        attachmentMenu=false
-                                        imagePicker.launch(arrayOf("image/*","video/*"))
-                                    }
-                                    findViewById<android.view.View>(R.id.btnAttachMusic).setOnClickListener {
-                                        attachmentMenu=false
-                                        musicPicker.launch(arrayOf("audio/*"))
-                                    }
-                                    findViewById<android.view.View>(R.id.btnAttachFile).setOnClickListener {
-                                        attachmentMenu=false
-                                        filePicker.launch(arrayOf("*/*"))
-                                    }
-                                    findViewById<android.view.View>(R.id.btnAttachLocation).setOnClickListener {
-                                        attachmentMenu=false
-                                        onShareLocation()
-                                    }
-                                }
+                        AndroidView(factory={ctx->
+                            LayoutInflater.from(ctx).inflate(R.layout.bottom_sheet_attach,null,false).apply {
+                                findViewById<android.view.View>(R.id.btnAttachCamera).visibility=android.view.View.GONE
+                                findViewById<android.view.View>(R.id.btnAttachContact).visibility=android.view.View.GONE
+                                findViewById<android.view.View>(R.id.btnAttachGallery).setOnClickListener{attachmentMenu=false;imagePicker.launch(arrayOf("image/*","video/*"))}
+                                findViewById<android.view.View>(R.id.btnAttachMusic).setOnClickListener{attachmentMenu=false;musicPicker.launch(arrayOf("audio/*"))}
+                                findViewById<android.view.View>(R.id.btnAttachFile).setOnClickListener{attachmentMenu=false;filePicker.launch(arrayOf("*/*"))}
+                                findViewById<android.view.View>(R.id.btnAttachLocation).setOnClickListener{attachmentMenu=false;onShareLocation()}
                             }
-                        )
+                        })
                     }
                 }
-                OutlinedTextField(
-                    value=draft,onValueChange={draft=it},
-                    modifier=Modifier.weight(1f).defaultMinSize(minHeight=46.dp),
-                    placeholder={Text("پیام",color=Color(0xFF8A969F))},
-                    minLines=1,maxLines=5,
-                    shape=RoundedCornerShape(24.dp),
-                    colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color(0xFFF1F3F5),focusedContainerColor=Color(0xFFF1F3F5),cursorColor=TelegramBlue)
-                )
+                Surface(Modifier.weight(1f).defaultMinSize(minHeight=44.dp),shape=RoundedCornerShape(24.dp),color=Color(0xFFF1F3F5)){
+                    Row(Modifier.fillMaxWidth().padding(start=14.dp,end=7.dp),verticalAlignment=Alignment.CenterVertically){
+                        BasicTextField(
+                            value=draft,onValueChange={draft=it},modifier=Modifier.weight(1f).padding(vertical=11.dp),
+                            textStyle=LocalTextStyle.current.copy(fontSize=16.sp,color=Color(0xFF202124)),
+                            cursorBrush=SolidColor(TelegramBlue),minLines=1,maxLines=5,
+                            decorationBox={inner->Box{if(draft.isEmpty())Text("پیام",fontSize=16.sp,color=Color(0xFF8A969F));inner()}}
+                        )
+                        Text("☺",modifier=Modifier.clickable{startSpeech()}.padding(horizontal=7.dp,vertical=5.dp),fontSize=22.sp,color=Color(0xFF8A969F))
+                    }
+                }
                 IconButton(
                     onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else if(voiceLocked){onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}},
-                    enabled=!busy,
-                    modifier=Modifier.size(50.dp).pointerInput(draft,busy){
+                    enabled=!busy,modifier=Modifier.size(46.dp).pointerInput(draft,busy){
                         detectDragGesturesAfterLongPress(
-                            onDragStart={
-                                if(!busy&&draft.isBlank()&&!isRecording){voiceLocked=false;voiceDragX=0f;voiceDragY=0f;onToggleRecording()}
-                            },
-                            onDragEnd={
-                                if(latestRecording&&!latestVoiceLocked){
-                                    if(voiceDragX < -90f)onCancelRecording()
-                                    else if(voiceDragX > 90f)onToggleRecording()
-                                    else onToggleRecording()
-                                }
-                                voiceDragX=0f;voiceDragY=0f
-                            },
-                            onDragCancel={
-                                if(latestRecording&&!latestVoiceLocked)onCancelRecording()
-                                voiceDragX=0f;voiceDragY=0f
-                            },
-                            onDrag={change,amount->
-                                change.consume()
-                                voiceDragX+=amount.x;voiceDragY+=amount.y
-                                if(voiceDragY < -85f)voiceLocked=true
-                            }
+                            onDragStart={if(!busy&&draft.isBlank()&&!isRecording){voiceLocked=false;voiceDragX=0f;voiceDragY=0f;onToggleRecording()}},
+                            onDragEnd={if(latestRecording&&!latestVoiceLocked){if(voiceDragX < -90f)onCancelRecording() else onToggleRecording()};voiceDragX=0f;voiceDragY=0f},
+                            onDragCancel={if(latestRecording&&!latestVoiceLocked)onCancelRecording();voiceDragX=0f;voiceDragY=0f},
+                            onDrag={change,amount->change.consume();voiceDragX+=amount.x;voiceDragY+=amount.y;if(voiceDragY < -85f)voiceLocked=true}
                         )
                     }
                 ){
-                    Surface(shape=CircleShape,color=if(voiceLocked)Color(0xFF20A56B) else TelegramBlue,modifier=Modifier.size(46.dp)){
-    Box(contentAlignment=Alignment.Center){
-        Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=Color.White)
-    }
-}
+                    Surface(shape=CircleShape,color=if(voiceLocked)Color(0xFF20A56B) else TelegramBlue,modifier=Modifier.size(44.dp)){
+                        Box(contentAlignment=Alignment.Center){Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=Color.White)}
+                    }
                 }
             }
             if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=TelegramBlue)
