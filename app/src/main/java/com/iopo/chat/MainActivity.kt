@@ -1541,30 +1541,38 @@ private fun ChatsView(
                 items(visibleChats,key={it.id}){chat->
                     Column(Modifier.fillMaxWidth()){
                         Row(
-                            Modifier.fillMaxWidth().clickable{onOpen(chat)}.padding(horizontal=12.dp,vertical=8.dp),
+                            Modifier.fillMaxWidth().height(76.dp).clickable{onOpen(chat)}.padding(horizontal=14.dp,vertical=10.dp),
                             verticalAlignment=Alignment.CenterVertically
                         ){
                             Box(
-                                Modifier.size(52.dp).clip(CircleShape).background(if(chat.type=="group")Color(0xFFE3F2FD) else Color(0xFFE8EAF6)),
+                                Modifier.size(52.dp).clip(CircleShape).background(if(chat.type=="group")Color(0xFFE9DDF1) else Color(0xFFF0E6F4)),
                                 contentAlignment=Alignment.Center
                             ){
-                                Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},fontSize=if(chat.type=="group")23.sp else 22.sp,color=Color(0xFF517DA2),fontWeight=FontWeight.Bold)
+                                Text(
+                                    if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},
+                                    fontSize=if(chat.type=="group")22.sp else 21.sp,
+                                    color=Purple,
+                                    fontWeight=FontWeight.Bold
+                                )
                             }
-                            Spacer(Modifier.width(13.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center){
-                                Text(chat.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1,color=Color(0xFF17212B))
+                                Text(chat.title,fontWeight=FontWeight.Bold,fontSize=16.sp,maxLines=1,color=Color(0xFF1C1B1F))
                                 Spacer(Modifier.height(4.dp))
-                                Text(if(chat.type=="group")"گروه · برای مشاهده پیام‌ها وارد شو" else "گفتگوی خصوصی",color=Color(0xFF8A969F),fontSize=12.sp,maxLines=1)
+                                Text(
+                                    if(chat.type=="group")"گروه · برای دیدن پیام‌ها وارد شو" else "گفتگوی خصوصی",
+                                    color=Color(0xFF757575),fontSize=13.sp,maxLines=1
+                                )
                             }
                             Box{
-                                IconButton(onClick={folderMenuChat=chat.id;folderMenuExpanded=true}){Text("⋮",fontSize=20.sp,color=Color(0xFF7A8791))}
+                                IconButton(onClick={folderMenuChat=chat.id;folderMenuExpanded=true}){Text("⋮",fontSize=20.sp,color=Color(0xFF87939D))}
                                 DropdownMenu(expanded=folderMenuExpanded&&folderMenuChat==chat.id,onDismissRequest={folderMenuExpanded=false;folderMenuChat=null}){
                                     if(customFolders.isEmpty())DropdownMenuItem(text={Text("اول یک پوشه بساز")},onClick={folderMenuExpanded=false;showFolderDialog=true})
                                     customFolders.forEach{folder->DropdownMenuItem(text={Text("افزودن به ${folder.name}")},onClick={folderMenuExpanded=false;folderMenuChat=null;onAddToFolder(folder.id,chat.id)})}
                                 }
                             }
                         }
-                        Divider(color=Color(0xFFECEFF1),thickness=0.7.dp,modifier=Modifier.padding(start=80.dp))
+                        Divider(color=Color(0xFFE6E6E6),thickness=0.6.dp,modifier=Modifier.padding(start=78.dp))
                     }
                 }
             }
