@@ -1474,6 +1474,7 @@ private fun ChatsView(
     var showCreateGroup by remember{mutableStateOf(false)}
     var username by remember{mutableStateOf("")}
     var groupQuery by remember{mutableStateOf("")}
+    var showSearchDialog by remember{mutableStateOf(false)}
     var selectedFolder by remember{mutableStateOf("همه")}
     var folderName by remember{mutableStateOf("")}
     var showFolderDialog by remember{mutableStateOf(false)}
@@ -1497,7 +1498,7 @@ private fun ChatsView(
                     if(connectionLabel.isBlank())Text(" ",fontSize=9.sp,color=Color.White.copy(alpha=.7f))
                 }
                 IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color.White)}
-                IconButton(onClick={onSearchGroups(groupQuery.ifBlank{" "})}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
+                IconButton(onClick={showSearchDialog=true}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
             }
 
             if(publicGroups.isNotEmpty()){
@@ -1561,6 +1562,15 @@ private fun ChatsView(
         FloatingActionButton(onClick={showCreateGroup=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),containerColor=Purple,contentColor=Color.White){
             Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
         }
+    }
+    if(showSearchDialog){
+        AlertDialog(
+            onDismissRequest={showSearchDialog=false},
+            title={Text("جست‌وجو در گروه‌های عمومی")},
+            text={OutlinedTextField(groupQuery,{groupQuery=it},singleLine=true,placeholder={Text("نام گروه را بنویس")})},
+            confirmButton={TextButton(enabled=groupQuery.isNotBlank()&&!busy,onClick={onSearchGroups(groupQuery.trim());showSearchDialog=false}){Text("جست‌وجو")}},
+            dismissButton={TextButton(onClick={showSearchDialog=false}){Text("لغو")}}
+        )
     }
     if(showFolderDialog){
         AlertDialog(
