@@ -11,19 +11,38 @@
         android:layout_height="60dp"
         android:background="#1A0D2E"
         android:gravity="center_vertical"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="8dp">
+        <ImageView
+            android:id="@+id/btnHeaderMenu"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="8dp"
+            android:contentDescription="منو"
+            android:src="@android:drawable/ic_menu_sort_by_size"
+            app:tint="#FFFFFF" />
         <TextView
             android:id="@+id/tvHeaderTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="گفتگوها"
+            android:text="vlachat"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
             android:textStyle="bold" />
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:id="@+id/btnHeaderNotifications"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="8dp"
+            android:contentDescription="اعلان‌ها"
+            android:src="@android:drawable/ic_popup_reminder"
+            app:tint="#D1C4E9" />
+        <ImageView
+            android:id="@+id/btnHeaderSearch"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="8dp"
+            android:contentDescription="جست‌وجو"
             android:src="@android:drawable/ic_menu_search"
             app:tint="#D1C4E9" />
     </LinearLayout>
