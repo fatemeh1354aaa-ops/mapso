@@ -68,6 +68,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -257,7 +258,7 @@ class MainActivity:ComponentActivity(){
                             ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,::cancelVoiceRecording,
                             reactionSummaries,::scheduleCurrentMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
-                            groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite)
+                            groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite,::updateCurrentGroupDescription)
                         else -> ChatsView(chats,publicGroupResults,status,connectionLabel,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,customFolders,folderMemberships,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
                             ::createChatFolder,::addChatToFolder,::deleteChatFolder,{showcaseScreen=true;loadShowcase()},
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
@@ -692,6 +693,17 @@ class MainActivity:ComponentActivity(){
         val s=session?:return;val chat=active?:return
         if(chat.type!="group")return
         worker.execute{try{val rows=api.groupMembers(s,chat.id);runOnUiThread{groupMemberItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت اعضای گروه ناموفق بود"}}}
+    }
+
+    private fun updateCurrentGroupDescription(description:String){
+        val s=session?:return
+        val chat=active?:return
+        if(chat.type!="group")return
+        busy=true
+        worker.execute{try{
+            api.updateGroupDescription(s,chat.id,description)
+            runOnUiThread{active=chat.copy(description=description.trim());busy=false;status="معرفی گروه ذخیره شد."}
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره معرفی گروه ناموفق بود"}}}
     }
 
     private fun setGroupMemberRole(userId:String,role:String){
@@ -1782,12 +1794,16 @@ private fun ChatView(
     reactionSummaries:Map<String,String>,onSchedule:(String,String,Boolean)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
     peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit,
-    onReact:(IopoMessage,String)->Unit,onCreateInvite:()->Unit
+    onReact:(IopoMessage,String)->Unit,onCreateInvite:()->Unit,onUpdateGroupDescription:(String)->Unit
 ){
     var draft by remember{mutableStateOf("")}
     var chatMenu by remember{mutableStateOf(false)}
     var memberDialog by remember{mutableStateOf(false)}
     var groupDialog by remember{mutableStateOf(false)}
+    var groupInfoVisible by remember{mutableStateOf(false)}
+    var editingGroupBio by remember{mutableStateOf(false)}
+    var groupBioDraft by remember(chat.id){mutableStateOf(chat.description)}
+    var expandedText by remember{mutableStateOf<IopoMessage?>(null)}
     var memberUsername by remember{mutableStateOf("")}
     var reportDialog by remember{mutableStateOf(false)}
     var forwardingItem by remember{mutableStateOf<IopoMessage?>(null)}
@@ -1853,7 +1869,7 @@ private fun ChatView(
                     Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=Color.White,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
                 }
                 Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f)){
+                Column(Modifier.weight(1f).clickable(enabled=chat.type=="group"){groupInfoVisible=true;groupBioDraft=chat.description;onLoadGroupMembers()}){
                     Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1)
                     if(chat.type=="group")Text("👥 ${groupMembers.size} عضو  ·  🟢 ${groupMembers.count{it.online}} آنلاین",color=Color.White.copy(alpha=.84f),fontSize=10.sp)
                     if(chat.type=="direct")Text(when{
@@ -1914,7 +1930,7 @@ private fun ChatView(
                                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={onOpenAttachment(item)}){Text(if(item.type=="audio")"پخش ویس" else "بازکردن")};TextButton(onClick={onDownloadAttachment(item)}){Text("دانلود")}}
                                 }
                                 else -> {
-                                    Text(item.body)
+                                    Text(item.body,modifier=Modifier.combinedClickable(onClick={},onLongClick={expandedText=item}))
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
@@ -2059,6 +2075,45 @@ private fun ChatView(
                 TextButton(onClick={scheduleDialog=true},enabled=draft.isNotBlank()&&!busy){Text("🕒 زمان‌بندی")}
             }
         }
+    }
+    if(groupInfoVisible && chat.type=="group"){
+        AlertDialog(
+            onDismissRequest={groupInfoVisible=false},
+            title={Text("اطلاعات گروه",fontWeight=FontWeight.Bold,color=Purple)},
+            text={Column(Modifier.heightIn(max=430.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(chat.title,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                Text(if(chat.description.isBlank())"هنوز معرفی‌ای برای این گروه نوشته نشده." else chat.description,color=Color.DarkGray)
+                Text("اعضا: ${groupMembers.size}",color=Purple,fontWeight=FontWeight.SemiBold)
+                groupMembers.forEach{member->
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Text(member.displayName.ifBlank{member.username.ifBlank{"کاربر"}},Modifier.weight(1f))
+                        Text(when(member.role){"owner"->"سازنده";"admin"->"مدیر";else->"عضو"},fontSize=11.sp,color=Purple)
+                        if(member.online)Text("  آنلاین",fontSize=10.sp,color=Color(0xFF168A55))
+                    }
+                }
+                if(groupMembers.any{it.userId==myId&&(it.role=="owner"||it.role=="admin")}){
+                    OutlinedButton(onClick={groupInfoVisible=false;editingGroupBio=true},modifier=Modifier.fillMaxWidth()){Text("ویرایش معرفی گروه")}
+                }
+            }},
+            confirmButton={TextButton(onClick={groupInfoVisible=false}){Text("بستن")}}
+        )
+    }
+    if(editingGroupBio){
+        AlertDialog(
+            onDismissRequest={editingGroupBio=false},
+            title={Text("معرفی گروه")},
+            text={OutlinedTextField(value=groupBioDraft,onValueChange={if(it.length<=500)groupBioDraft=it},label={Text("دربارهٔ گروه")},minLines=3,maxLines=5,supportingText={Text("${groupBioDraft.length}/500")})},
+            confirmButton={TextButton(enabled=!busy,onClick={onUpdateGroupDescription(groupBioDraft);editingGroupBio=false}){Text("ذخیره")}},
+            dismissButton={TextButton(onClick={editingGroupBio=false}){Text("لغو")}}
+        )
+    }
+    if(expandedText!=null){
+        AlertDialog(
+            onDismissRequest={expandedText=null},
+            title={Text("متن پیام")},
+            text={Text(expandedText!!.body)},
+            confirmButton={TextButton(onClick={expandedText=null}){Text("بستن")}}
+        )
     }
     if(scheduleDialog){
         AlertDialog(
@@ -2485,7 +2540,9 @@ private fun CallView(
 
 @Composable
 private fun StatusLine(text:String){
-    if(text.isNotBlank())Text(text,Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),color=Purple,fontSize=12.sp)
+    if(text.isNotBlank())Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),shape=RoundedCornerShape(14.dp),color=PurpleBg){
+        Text(text,Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=11.dp),color=PurpleDark,fontSize=14.sp,fontWeight=FontWeight.Medium)
+    }
 }
 
 @Composable
