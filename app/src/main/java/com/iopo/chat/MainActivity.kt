@@ -1503,18 +1503,20 @@ private fun ChatsView(
     }
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize().background(Color(0xFF0F071C))){
-            Row(Modifier.fillMaxWidth().background(Color(0xFF1A0D2E)).padding(horizontal=8.dp, vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
-                IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منو",tint=Color.White)}
-                Column(Modifier.weight(1f)){
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                        Text("vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=21.sp)
-                        if(connectionLabel.isNotBlank())Text(connectionLabel,fontSize=9.sp,color=Color.White,maxLines=1,modifier=Modifier.weight(1f,false))
+            AndroidView(
+                modifier=Modifier.fillMaxWidth().height(60.dp),
+                factory={context->
+                    val shell=LayoutInflater.from(context).inflate(R.layout.activity_main,null,false)
+                    shell.findViewById<LinearLayout>(R.id.topBar).apply {
+                        findViewById<android.widget.TextView>(R.id.tvHeaderTitle).text="vlachat"
+                        findViewById<android.widget.ImageView>(R.id.btnHeaderMenu).setOnClickListener{onMenu()}
+                        findViewById<android.widget.ImageView>(R.id.btnHeaderNotifications).setOnClickListener{onNotifications()}
+                        findViewById<android.widget.ImageView>(R.id.btnHeaderSearch).setOnClickListener{showSearchDialog=true}
+                        (parent as? android.view.ViewGroup)?.removeView(this)
                     }
-                    if(connectionLabel.isBlank())Text(" ",fontSize=9.sp,color=Color.White.copy(alpha=.7f))
                 }
-                IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color.White)}
-                IconButton(onClick={showSearchDialog=true}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
-            }
+            )
+            if(connectionLabel.isNotBlank())Text(connectionLabel,Modifier.fillMaxWidth().background(Color(0xFF1A0D2E)).padding(start=14.dp,bottom=5.dp),fontSize=9.sp,color=Color.White,maxLines=1)
 
             if(publicGroups.isNotEmpty()){
                 Text("گروه‌های پیدا شده",Modifier.padding(start=16.dp,top=6.dp),fontWeight=FontWeight.Bold,color=Purple)
