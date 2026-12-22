@@ -252,7 +252,7 @@ class MainActivity:ComponentActivity(){
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> Column(Modifier.fillMaxSize()){
                             Box(Modifier.weight(1f).fillMaxWidth()){SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})}
-                            VlaBottomBar("settings",{settingsScreen=false},{settingsScreen=false;showcaseScreen=true;loadShowcase()},{})
+
                         }
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         groupsScreen -> GroupDirectoryView(publicDirectory,busy,status,::joinDirectoryGroup,{groupsScreen=false})
