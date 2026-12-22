@@ -139,10 +139,10 @@ class SupabaseApi {
 
     fun updatePrivatePhone(s:IopoSession,phone:String){
         require(phone.matches(Regex("^\\+[1-9][0-9]{7,14}$"))){ "شماره را با کد کشور وارد کن؛ مثل +4915123456789." }
-        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
-        val updated=JSONArray(call("PATCH","/rest/v1/private_profiles?user_id=$uid",s.accessToken,
-            JSONObject().put("phone_e164",phone.trim()),"return=representation"))
-        if(updated.length()==0)error("شماره ذخیره نشد؛ رکورد پروفایل خصوصی پیدا نشد یا اجازهٔ ویرایش وجود ندارد.")
+        val updated=JSONArray(call("POST","/rest/v1/private_profiles?on_conflict=user_id",s.accessToken,
+            JSONObject().put("user_id",s.userId).put("phone_e164",phone.trim()),
+            "resolution=merge-duplicates,return=representation"))
+        if(updated.length()==0)error("شماره ذخیره نشد؛ پاسخ پایگاه داده خالی بود.")
     }
 
     fun chats(s:IopoSession):List<IopoChat>{
