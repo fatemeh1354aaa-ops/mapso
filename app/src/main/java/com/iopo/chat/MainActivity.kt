@@ -253,7 +253,7 @@ class MainActivity:ComponentActivity(){
                         }
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> Column(Modifier.fillMaxSize()){
-                            Box(Modifier.weight(1f).fillMaxWidth()){SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})}
+                            Box(Modifier.weight(1f).fillMaxWidth()){SettingsView(appSettings,status,busy,profilePhone,::updateSettings,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})}
 
                         }
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
@@ -2346,146 +2346,128 @@ private fun ChatView(
 
 @Composable
 private fun SettingsView(
-    settings:IopoSettings,status:String,busy:Boolean,phone:String,email:String,emailVerified:Boolean,pendingEmail:String,devices:List<IopoDeviceSession>,currentDeviceId:String,currentDeviceIsPrimary:Boolean,
-    onLoadDevices:()->Unit,onRevokeDevice:(String)->Unit,
-    onSave:(IopoSettings)->Unit,onUpdatePhone:(String)->Unit,onUpdateEmail:(String)->Unit,onResendEmailVerification:()->Unit,onRevokeOtherSessions:()->Unit,onClearCache:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
+    settings:IopoSettings,status:String,busy:Boolean,phone:String,
+    onSave:(IopoSettings)->Unit,onClearCache:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
 ){
     var page by remember{mutableStateOf("")}
     val context=LocalContext.current
-    val securityStore=remember(context){SettingsSecurityStore(context)}
-    var unlocked by remember{mutableStateOf(true)}
-    var pinEntry by remember{mutableStateOf("")}
-    var newPin by remember{mutableStateOf("")}
-    var confirmPin by remember{mutableStateOf("")}
-    var phoneInput by remember(phone){mutableStateOf(phone)}
-    var emailInput by remember(email){mutableStateOf(email)}
-    var localStatus by remember{mutableStateOf("")}
-    LaunchedEffect(page){if(page=="نشست‌های فعال")onLoadDevices()}
     val entries=listOf(
-        Triple("👤","عکس پروفایل، نام و شماره","ویرایش اطلاعات حساب"),
+        Triple("🔒","حریم خصوصی","نمایش شماره تلفن و اطلاعات حساب"),
         Triple("🔔","اعلان‌ها","پیام‌ها و تماس‌ها"),
-        Triple("🔒","حریم خصوصی","مدیریت نمایش اطلاعات حساب"),
         Triple("🎨","ظاهر برنامه","حالت روشن و تاریک"),
-        Triple("🗂️","پوشه گفتگوها","مرتب‌سازی گفتگوها"),
-        Triple("💾","داده‌ها و ذخیره‌سازی","مدیریت دانلود و فضای مصرفی"),
-        Triple("🖼️","پس‌زمینه گفتگوها","انتخاب ظاهر صفحه چت"),
-        Triple("🔋","ذخیره باتری","کاهش فعالیت‌های پس‌زمینه"),
-        Triple("🚪","خروج از حساب","پایان نشست فعلی")
+        Triple("🗂","پوشه گفتگوها","مرتب‌سازی گفتگوها"),
+        Triple("💾","داده‌ها و ذخیره‌سازی","دانلودها و حافظه موقت"),
+        Triple("🖼","پس‌زمینه گفتگوها","ظاهر صفحه‌های گفتگو"),
+        Triple("🔋","ذخیره باتری","فعالیت‌های پس‌زمینه")
     )
-    Column(Modifier.fillMaxSize()){
-        Row(Modifier.fillMaxWidth().background(Purple).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick={if(page.isNotBlank())page="" else onBack()}){Text("‹ بازگشت",color=Color.White)}
-            Text(if(page.isBlank())"تنظیمات vlachat" else page,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+    val ink=Color(0xFF202A35)
+    val muted=Color(0xFF77838F)
+    val blue=Color(0xFF3390EC)
+    Column(Modifier.fillMaxSize().background(Color(0xFFF4F6F8))){
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=8.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+            IconButton(onClick={if(page.isNotBlank())page="" else onBack()}){
+                Icon(Icons.Default.ArrowBack,contentDescription="بازگشت",tint=blue)
+            }
+            Text(if(page.isBlank())"تنظیمات" else page,color=ink,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
         }
-        if(!unlocked){
-            AlertDialog(
-                onDismissRequest={},
-                title={Text("قفل تنظیمات vlachat")},
-                text={Column{
-                    Text("برای ورود به تنظیمات، رمز دوم ۶ رقمی این دستگاه را وارد کن.")
-                    OutlinedTextField(pinEntry,{pinEntry=it.filter(Char::isDigit).take(6)},label={Text("رمز دوم")},singleLine=true)
-                }},
-                confirmButton={TextButton(onClick={if(securityStore.verifyPin(pinEntry)){unlocked=true;pinEntry=""}else pinEntry=""}){Text("تأیید")}},
-                dismissButton={TextButton(onClick=onBack){Text("بازگشت")}}
-            )
-        }else if(page.isBlank()){
-            LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-                item {
-                    Text("تنظیمات",Modifier.fillMaxWidth().padding(start=8.dp,top=4.dp,bottom=2.dp),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF707579))
+        if(page.isBlank()){
+            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=20.dp)){
+                item{
+                    Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=8.dp).background(Color.White).clickable(onClick=onOpenProfile).padding(horizontal=18.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(62.dp).clip(CircleShape).background(Color(0xFFDCEBFA)),contentAlignment=Alignment.Center){
+                            Text(phone.takeLast(2).ifBlank{"V"},fontSize=22.sp,fontWeight=FontWeight.Bold,color=blue)
+                        }
+                        Column(Modifier.weight(1f).padding(start=14.dp)){
+                            Text("حساب کاربری",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
+                            Text(phone.ifBlank{"ویرایش نام و تصویر پروفایل"},fontSize=13.sp,color=muted)
+                        }
+                        Icon(Icons.Default.ArrowForward,contentDescription=null,tint=muted)
+                    }
+                    Text("تنظیمات",Modifier.padding(start=18.dp,top=18.dp,bottom=8.dp),fontSize=13.sp,color=muted)
                 }
                 items(entries){entry->
-                    Column {
-                        Row(Modifier.fillMaxWidth().clickable{page=entry.second}.heightIn(min=66.dp).padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-                            Text(entry.first,fontSize=23.sp,modifier=Modifier.width(42.dp),textAlign=TextAlign.Center)
-                            Column(Modifier.weight(1f)){
-                                Text(entry.second,fontWeight=FontWeight.Medium,color=Color(0xFF202124),fontSize=15.sp)
-                                Text(entry.third,fontSize=12.sp,color=Color(0xFF707579))
-                            }
-                            Text("›",fontSize=24.sp,color=TelegramBlue)
+                    Row(Modifier.fillMaxWidth().background(Color.White).clickable{page=entry.second}.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFEAF3FC)),contentAlignment=Alignment.Center){Text(entry.first,fontSize=19.sp)}
+                        Column(Modifier.weight(1f).padding(start=14.dp)){
+                            Text(entry.second,fontSize=16.sp,color=ink,fontWeight=FontWeight.Medium)
+                            Text(entry.third,fontSize=12.sp,color=muted)
                         }
-                        Divider(color=Color(0xFFE9EDF0))
+                        Icon(Icons.Default.ArrowForward,contentDescription=null,tint=Color(0xFF9AA5AF),modifier=Modifier.size(18.dp))
                     }
+                    Divider(color=Color(0xFFF0F2F4),thickness=1.dp,modifier=Modifier.padding(start=70.dp))
                 }
-                item{StatusLine(if(busy)"در حال ذخیره…" else localStatus.ifBlank{status})}
+                item{
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth().background(Color.White).clickable{page="خروج از حساب"}.padding(18.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text("↪",fontSize=22.sp,color=Color(0xFFE05252),modifier=Modifier.width(38.dp))
+                        Text("خروج از حساب",fontSize=16.sp,color=Color(0xFFE05252),modifier=Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowForward,contentDescription=null,tint=muted,modifier=Modifier.size(18.dp))
+                    }
+                    StatusLine(if(busy)"در حال ذخیره…" else status)
+                }
             }
         }else{
-            when(page){
-                "عکس پروفایل، نام و شماره" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("عکس پروفایل، نام نمایشی و نام کاربری را از صفحه ویرایش پروفایل مدیریت کن.",color=Color.Gray)
-                    Button(onClick=onOpenProfile,modifier=Modifier.fillMaxWidth()){Text("بازکردن ویرایش پروفایل")}
-                }
-                "حریم خصوصی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("شماره تلفن به‌صورت پیش‌فرض خصوصی است. با روشن‌کردن گزینه زیر، فقط افرادی که از قبل گفتگوی دونفره با تو دارند می‌توانند شماره‌ات را ببینند یا در همان محدوده با شماره جست‌وجو کنند.",color=Color.Gray)
-                    SettingSwitch("نمایش شماره برای مخاطبان گفتگوی دونفره",settings.phonePublic){onSave(settings.copy(phonePublic=it))}
-                    Text("شماره در فهرست عمومی قرار نمی‌گیرد و افراد غریبه نمی‌توانند با شماره پیدایت کنند.",fontSize=12.sp,color=Purple)
-                }
-                "تغییر شماره تلفن" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("شماره فعلی: ${phone.ifBlank{"ثبت نشده"}}",fontWeight=FontWeight.Bold)
-                    OutlinedTextField(phoneInput,{phoneInput=it},Modifier.fillMaxWidth(),label={Text("شماره جدید با کد کشور")},singleLine=true)
-                    Button(onClick={onUpdatePhone(phoneInput)},enabled=!busy&&phoneInput.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(if(busy)"در حال ذخیره…" else "ذخیره شماره جدید")}
-                    Text("بدون پیامک ذخیره می‌شود. چون مالکیت شماره جدید بررسی نمی‌شود، شماره تا زمان تأیید در سرویس مخابراتی قابل‌اعتماد محسوب نمی‌شود.",fontSize=12.sp,color=Color.Gray)
-                }
-                "ظاهر برنامه" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    Text("حالت برنامه",fontWeight=FontWeight.Bold,color=Purple)
-                    SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
-                    Text("رنگ اصلی برنامه بنفش است.",fontSize=12.sp,color=Color.Gray)
-                }
-                "اعلان‌ها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    Text("مدیریت اعلان‌ها",fontWeight=FontWeight.Bold,color=Purple)
-                    SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
-                    SettingSwitch("اعلان تماس‌ها",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
-                    SettingSwitch("اجازه دریافت تماس",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
-                    Text("وقتی داخل برنامه و گفتگو هستی، پیام فقط داخل خود برنامه نمایش داده می‌شود و اعلان سیستمی نمی‌آید. اعلان‌های پس‌زمینه در حالت بسته‌بودن برنامه به سرویس پوش نیاز دارند.",fontSize=12.sp,color=Color.Gray)
-                }
-                "ذخیره باتری" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    SettingSwitch("حالت ذخیره باتری",settings.batterySaver){onSave(settings.copy(batterySaver=it))}
-                    Text("وقتی این گزینه روشن باشد، اتصال لحظه‌ای هنگام خارج‌شدن از برنامه متوقف می‌شود و با برگشتن به برنامه دوباره وصل می‌شود. تماس فعال را قطع نمی‌کند.",fontSize=12.sp,color=Color.Gray)
-                }
-                "پوشه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    SettingSwitch("نمایش دسته‌بندی گفتگوها",settings.chatFoldersEnabled){onSave(settings.copy(chatFoldersEnabled=it))}
-                    Text("فیلترها فعال‌اند: «خصوصی» فقط گفتگوهای دونفره و «گروه‌ها» فقط گروه‌ها را نشان می‌دهد.",fontSize=12.sp,color=Color.Gray)
-                }
-                "داده‌ها و ذخیره‌سازی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    SettingSwitch("دانلود خودکار با اینترنت همراه و وای‌فای",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
-                    Text("دانلود خودکار هنگام بازکردن گفتگو و رسیدن فایل جدید، با وای‌فای یا اینترنت همراه فعال است. مصرف اینترنت همراه ممکن است از بسته‌ات کم کند؛ رومینگ غیرفعال می‌ماند.",fontSize=12.sp,color=Color.Gray)
-                    val cacheBytes=(context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()} + (context.externalCacheDir?.walkTopDown()?.filter{it.isFile}?.sumOf{it.length()}?:0L))
-                    Text("حافظه موقت برنامه: "+android.text.format.Formatter.formatShortFileSize(context,cacheBytes),fontWeight=FontWeight.SemiBold)
-                    OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Text("پاک‌کردن حافظه موقت")}
-                    Text("فایل‌های دانلودشده در پوشه Downloads/vlachat ذخیره می‌شوند و با پاک‌کردن حافظه موقت حذف نمی‌شوند.",fontSize=12.sp,color=Color.Gray)
-                }
-                "پس‌زمینه گفتگوها" -> Column(Modifier.fillMaxWidth().padding(20.dp)){
-                    Text("پس‌زمینه فعلی: "+when(settings.chatWallpaper){"white"->"سفید ساده";"dark"->"تیره";else->"پیش‌فرض بنفش"},fontWeight=FontWeight.Bold)
-                    listOf("purple" to "پیش‌فرض بنفش","white" to "سفید ساده","dark" to "تیره").forEach{(key,title)->
-                        Row(Modifier.fillMaxWidth().clickable{onSave(settings.copy(chatWallpaper=key))}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                            RadioButton(selected=settings.chatWallpaper==key,onClick={onSave(settings.copy(chatWallpaper=key))})
-                            Text(title)
+            Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                when(page){
+                    "حریم خصوصی"->{
+                        Text("شماره تلفن",fontWeight=FontWeight.SemiBold,color=blue)
+                        Text("شماره تلفن به‌صورت پیش‌فرض خصوصی است. با فعال‌کردن این گزینه، فقط افرادی که از قبل گفتگوی دونفره با تو دارند می‌توانند شماره‌ات را ببینند.",color=muted,fontSize=13.sp)
+                        SettingSwitch("نمایش شماره برای مخاطبان گفتگوی دونفره",settings.phonePublic){onSave(settings.copy(phonePublic=it))}
+                        Text("شماره در فهرست عمومی نمایش داده نمی‌شود.",fontSize=12.sp,color=muted)
+                    }
+                    "اعلان‌ها"->{
+                        Text("اعلان‌ها و صداها",fontWeight=FontWeight.SemiBold,color=blue)
+                        SettingSwitch("اعلان پیام‌های جدید",settings.notifyMessages){onSave(settings.copy(notifyMessages=it))}
+                        SettingSwitch("اعلان تماس‌ها",settings.notifyCalls){onSave(settings.copy(notifyCalls=it))}
+                        SettingSwitch("اجازه دریافت تماس",settings.allowCalls){onSave(settings.copy(allowCalls=it))}
+                        Text("اعلان سیستمی در پس‌زمینه به سرویس اعلان پوش نیاز دارد.",fontSize=12.sp,color=muted)
+                    }
+                    "ظاهر برنامه"->{
+                        Text("ظاهر",fontWeight=FontWeight.SemiBold,color=blue)
+                        SettingSwitch("حالت تیره",settings.darkMode){onSave(settings.copy(darkMode=it))}
+                    }
+                    "پوشه گفتگوها"->{
+                        Text("پوشه‌ها",fontWeight=FontWeight.SemiBold,color=blue)
+                        SettingSwitch("نمایش دسته‌بندی گفتگوها",settings.chatFoldersEnabled){onSave(settings.copy(chatFoldersEnabled=it))}
+                        Text("فیلترهای خصوصی و گروه‌ها در فهرست گفتگوها در دسترس‌اند.",fontSize=12.sp,color=muted)
+                    }
+                    "داده‌ها و ذخیره‌سازی"->{
+                        Text("مصرف داده",fontWeight=FontWeight.SemiBold,color=blue)
+                        SettingSwitch("دانلود خودکار با اینترنت همراه و وای‌فای",settings.autoDownload){onSave(settings.copy(autoDownload=it))}
+                        val cacheBytes=(context.cacheDir.walkTopDown().filter{it.isFile}.sumOf{it.length()}+(context.externalCacheDir?.walkTopDown()?.filter{it.isFile}?.sumOf{it.length()}?:0L))
+                        Text("حافظه موقت: "+android.text.format.Formatter.formatShortFileSize(context,cacheBytes),fontWeight=FontWeight.SemiBold,color=ink)
+                        OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Text("پاک‌کردن حافظه موقت")}
+                        Text("فایل‌های دانلودشده در پوشه Downloads/vlachat با پاک‌کردن حافظه موقت حذف نمی‌شوند.",fontSize=12.sp,color=muted)
+                    }
+                    "پس‌زمینه گفتگوها"->{
+                        Text("پس‌زمینه گفتگو",fontWeight=FontWeight.SemiBold,color=blue)
+                        listOf("white" to "سفید ساده","dark" to "تیره","purple" to "پیش‌فرض").forEach{(key,label)->
+                            Row(Modifier.fillMaxWidth().clickable{onSave(settings.copy(chatWallpaper=key))}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                                RadioButton(selected=settings.chatWallpaper==key,onClick={onSave(settings.copy(chatWallpaper=key))})
+                                Text(label,color=ink)
+                            }
                         }
                     }
-                    Text("این انتخاب روی پس‌زمینه گفتگو و رنگ حباب پیام‌ها اعمال می‌شود.",fontSize=12.sp,color=Color.Gray)
+                    "ذخیره باتری"->{
+                        Text("ذخیره باتری",fontWeight=FontWeight.SemiBold,color=blue)
+                        SettingSwitch("حالت ذخیره باتری",settings.batterySaver){onSave(settings.copy(batterySaver=it))}
+                        Text("با روشن‌شدن این گزینه، اتصال لحظه‌ای هنگام خارج‌شدن از برنامه متوقف می‌شود و با برگشتن دوباره وصل می‌شود.",fontSize=12.sp,color=muted)
+                    }
+                    "خروج از حساب"->{
+                        Text("از حساب vlachat خارج می‌شوی و نشست این دستگاه پاک می‌شود.",color=ink)
+                        Button(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE05252))){Text("خروج از حساب")}
+                    }
                 }
-                "خروج از حساب" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("از حساب vlachat خارج می‌شوی و نشست این دستگاه پاک می‌شود.")
-                    Button(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E))){Text("خروج از حساب")}
-                }
+                StatusLine(if(busy)"در حال ذخیره…" else status)
             }
-            StatusLine(if(busy)"در حال ذخیره…" else localStatus.ifBlank{status})
         }
-    }
-
-}
-
-@Composable
-private fun InfoSettingsPage(title:String,description:String){
-    Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Text(title,fontWeight=FontWeight.Bold,fontSize=18.sp,color=Purple)
-        Text(description,color=Color.Gray,fontSize=14.sp)
     }
 }
 
 @Composable
 private fun SettingSwitch(label:String,checked:Boolean,onChange:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-        Text(label,Modifier.weight(1f))
+        Text(label,Modifier.weight(1f),color=Color(0xFF27313B),fontSize=14.sp)
         Switch(checked=checked,onCheckedChange=onChange)
     }
 }
