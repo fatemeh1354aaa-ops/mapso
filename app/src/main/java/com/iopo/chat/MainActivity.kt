@@ -1571,7 +1571,7 @@ private fun ChatsView(
                             Surface(shape=CircleShape,color=PurpleBg,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Text(if(group.type=="user")"@" else if(group.type=="video")"▶" else "👥",color=Purple,fontWeight=FontWeight.Bold)}}
                             Column(Modifier.weight(1f).padding(horizontal=10.dp)){
                                 Text(group.title,fontWeight=FontWeight.Bold,color=Color(0xFF2D2140))
-                                Text(when(group.type){"user"->"نام کاربری: @${group.description}";"video"->group.description.ifBlank{"ویدیو در گفتگو"};else->group.description.ifBlank{"گروه عمومی"}},fontSize=12.sp,color=Color.Gray,maxLines=2)
+                    "user"->"نام کاربری: @${result.description}" + (result.phone?.let{"\nشماره تلفن: $it"} ?: "")
                             }
                             TextButton(onClick={selectedSearchResult=group},enabled=!busy){Text("مشاهده")}
                         }
@@ -2396,7 +2396,8 @@ private fun SettingsView(
                 }
                 "حریم خصوصی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("شماره تلفن به‌صورت پیش‌فرض خصوصی است. با روشن‌کردن گزینه زیر، فقط افرادی که از قبل گفتگوی دونفره با تو دارند می‌توانند شماره‌ات را ببینند یا در همان محدوده با شماره جست‌وجو کنند.",color=Color.Gray)
-                    SettingSwitch("نمایش شماره برای مخاطبان گفتگوی دونفره",settings.phonePublic){onSave(settings.copy(phonePublic=it))}\n                    Text("شماره در فهرست عمومی قرار نمی‌گیرد و افراد غریبه نمی‌توانند با شماره پیدایت کنند.",fontSize=12.sp,color=Purple)
+                    SettingSwitch("نمایش شماره برای مخاطبان گفتگوی دونفره",settings.phonePublic){onSave(settings.copy(phonePublic=it))}
+                    Text("شماره در فهرست عمومی قرار نمی‌گیرد و افراد غریبه نمی‌توانند با شماره پیدایت کنند.",fontSize=12.sp,color=Purple)
                 }
                 "تغییر شماره تلفن" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("شماره فعلی: ${phone.ifBlank{"ثبت نشده"}}",fontWeight=FontWeight.Bold)
