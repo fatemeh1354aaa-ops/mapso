@@ -2582,18 +2582,19 @@ private fun VlaBottomBar(selected:String,onChats:()->Unit,onShowcase:()->Unit,on
 
 @Composable
 private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean,onPublish:(String,String,Uri?)->Unit,onLike:(IopoShowcasePost)->Unit,onSave:(IopoShowcasePost)->Unit,onDelete:(IopoShowcasePost)->Unit,onComments:(IopoShowcasePost)->Unit,selected:String?,comments:List<IopoShowcaseComment>,onAddComment:(String,String?)->Unit,onBack:()->Unit,onCloseComments:()->Unit,myUserId:String,onChats:()->Unit,onSettings:()->Unit){
- var compose by remember{mutableStateOf(false)};var menuPost by remember{mutableStateOf<String?>(null)};var activeStory by remember{mutableStateOf<IopoShowcasePost?>(null)};var replyTo by remember{mutableStateOf<String?>(null)};var type by remember{mutableStateOf("post")};var body by remember{mutableStateOf("")};var picked by remember{mutableStateOf<Uri?>(null)};var draft by remember{mutableStateOf("")}
+ var compose by remember{mutableStateOf(false)};var showSaved by remember{mutableStateOf(false)};var menuPost by remember{mutableStateOf<String?>(null)};var activeStory by remember{mutableStateOf<IopoShowcasePost?>(null)};var replyTo by remember{mutableStateOf<String?>(null)};var type by remember{mutableStateOf("post")};var body by remember{mutableStateOf("")};var picked by remember{mutableStateOf<Uri?>(null)};var draft by remember{mutableStateOf("")}
  val imagePicker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){picked=it}
  val videoPicker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){picked=it}
  val context=androidx.compose.ui.platform.LocalContext.current
- Column(Modifier.fillMaxSize().background(Color.White)){
-  Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Text("vlachat",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=Purple);Spacer(Modifier.weight(1f));IconButton(onClick={compose=true}){Icon(Icons.Default.AddBox,"انتشار")}}
+ Column(Modifier.fillMaxSize().background(PurpleBg)){
+  Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){Text("vlachat",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=Purple);Spacer(Modifier.weight(1f));TextButton(onClick={showSaved=!showSaved}){Text(if(showSaved)"همهٔ پست‌ها" else "ذخیره‌ها",color=Purple)};IconButton(onClick={compose=true}){Icon(Icons.Default.AddBox,"انتشار",tint=Purple)}}
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)){
    Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable{compose=true}){Box(Modifier.size(70.dp).border(2.dp,Color.LightGray,CircleShape),contentAlignment=Alignment.Center){Text("＋",fontSize=28.sp,color=Purple)};Text("داستان شما",fontSize=11.sp)}
    posts.filter{it.type=="story"}.forEach{p->Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable{activeStory=p}){Box(Modifier.size(70.dp).border(3.dp,Brush.sweepGradient(listOf(Purple,Color.Magenta,Color.Yellow,Purple)),CircleShape).padding(4.dp),contentAlignment=Alignment.Center){if(p.mediaUrl!=null)coil.compose.AsyncImage(p.mediaUrl,null,Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Box(Modifier.fillMaxSize().background(Pale,CircleShape),contentAlignment=Alignment.Center){Text(p.username.take(1),color=Purple)}};Text(p.username.take(10),fontSize=11.sp)}}
   }
   Divider()
-  LazyColumn(Modifier.weight(1f)){items(posts.filter{it.type=="post"},key={it.id}){p->
+  LazyColumn(Modifier.weight(1f)){items(posts.filter{it.type=="post"&&(!showSaved||it.saved)},key={it.id}){p->
+   Card(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=7.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
    Column(Modifier.fillMaxWidth()){
     Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){if(p.avatarUrl!=null)coil.compose.AsyncImage(p.avatarUrl,null,Modifier.size(38.dp).clip(CircleShape))else Box(Modifier.size(38.dp).background(Color(0xFFEDE7F6),CircleShape),contentAlignment=Alignment.Center){Text(p.username.take(1),color=Purple)};Column(Modifier.weight(1f).padding(start=9.dp)){Text(p.username,fontWeight=FontWeight.Bold);Text(p.displayName,fontSize=11.sp,color=Color.Gray)};Box{IconButton(onClick={menuPost=if(menuPost==p.id)null else p.id}){Icon(Icons.Default.MoreHoriz,"بیشتر")}
                         DropdownMenu(expanded=menuPost==p.id,onDismissRequest={menuPost=null}){
@@ -2604,10 +2605,12 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
     Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={onLike(p)}){Icon(if(p.liked)Icons.Default.Favorite else Icons.Default.FavoriteBorder,"پسند",tint=if(p.liked)Color.Red else Color.Black)};IconButton(onClick={onComments(p)}){Icon(Icons.Default.ModeComment,"دیدگاه")};Spacer(Modifier.weight(1f));IconButton(onClick={onSave(p)}){Icon(if(p.saved)Icons.Default.Bookmark else Icons.Default.BookmarkBorder,"ذخیره",tint=if(p.saved)Purple else Color.Black)}}
     Text(p.likeCount.toString()+" پسند",Modifier.padding(horizontal=14.dp),fontWeight=FontWeight.Bold,fontSize=12.sp)
     if(p.body.isNotBlank())Text(p.username+"  "+p.body,Modifier.padding(horizontal=14.dp,vertical=4.dp),fontSize=13.sp)
-    Text("دیدن "+p.commentCount+" دیدگاه",Modifier.clickable{onComments(p)}.padding(14.dp),fontSize=12.sp,color=Color.Gray);Divider()
+    Text("دیدن "+p.commentCount+" دیدگاه",Modifier.clickable{onComments(p)}.padding(14.dp),fontSize=12.sp,color=Color.Gray)
+   }
    }
   }}
   VlaBottomBar("showcase",onChats,{},onSettings)
+  if(showSaved&&posts.none{it.type=="post"&&it.saved})Text("هنوز پستی ذخیره نکردی.",Modifier.align(Alignment.CenterHorizontally).padding(20.dp),color=Purple)
   StatusLine(status)
  }
  if(compose)AlertDialog(onDismissRequest={compose=false},title={Text("انتشار در ویترین")},text={Column{Row{FilterChip(type=="post",{type="post"},{Text("پست")});FilterChip(type=="story",{type="story"},{Text("استوری")})};OutlinedTextField(body,{body=it},label={Text("متن یا کپشن")});Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={imagePicker.launch("image/*")}){Text("انتخاب عکس")};OutlinedButton(onClick={videoPicker.launch("video/*")}){Text("انتخاب ویدیو")}}
