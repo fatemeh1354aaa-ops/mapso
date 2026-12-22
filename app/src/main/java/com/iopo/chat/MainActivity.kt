@@ -2484,30 +2484,25 @@ private fun CenterText(text:String){
 
 @Composable
 private fun VlaBottomBar(selected:String,onChats:()->Unit,onShowcase:()->Unit,onSettings:()->Unit){
-    val tabs=listOf(
-        Triple("chats","گفتگوها",Icons.Default.Chat),
-        Triple("showcase","ویترین",Icons.Default.VideoLibrary),
-        Triple("settings","تنظیمات",Icons.Default.Person)
-    )
-    Surface(
-        modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp).height(68.dp)
-            .border(1.dp,Color(0x55B388FF),RoundedCornerShape(28.dp)),
-        shape=RoundedCornerShape(28.dp),
-        color=Color(0xE61E1035),
-        shadowElevation=16.dp
-    ){
-        Row(Modifier.fillMaxSize().padding(horizontal=10.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-            tabs.forEach{(key,label,icon)->
-                val active=selected==key
-                val action=when(key){"chats"->onChats;"showcase"->onShowcase;else->onSettings}
-                Column(Modifier.weight(1f).fillMaxHeight().clickable(onClick=action).padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                    Icon(icon,contentDescription=label,tint=if(active)Color(0xFFE040FB) else Color(0xFFB39DDB),modifier=Modifier.size(if(active)26.dp else 23.dp))
-                    Spacer(Modifier.height(3.dp))
-                    Text(label,fontSize=11.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal,color=if(active)Color(0xFFE040FB) else Color(0xFFB39DDB),maxLines=1)
-                }
+    AndroidView(
+        modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp).height(68.dp),
+        factory={context->
+            LayoutInflater.from(context).inflate(R.layout.view_glass_bottom_nav,null,false).also { view ->
+                GlassBottomNavigation.bind(view,selected,object:GlassBottomNavigation.Actions{
+                    override fun onChats()=onChats()
+                    override fun onShowcase()=onShowcase()
+                    override fun onSettings()=onSettings()
+                })
             }
+        },
+        update={view->
+            GlassBottomNavigation.bind(view,selected,object:GlassBottomNavigation.Actions{
+                override fun onChats()=onChats()
+                override fun onShowcase()=onShowcase()
+                override fun onSettings()=onSettings()
+            })
         }
-    }
+    )
 }
 
 @Composable
