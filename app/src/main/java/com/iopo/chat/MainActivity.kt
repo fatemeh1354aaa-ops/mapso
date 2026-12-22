@@ -2146,46 +2146,58 @@ private fun ChatView(
                                     when(item.type){
                                         "image" -> {
                                             val imageUrl=attachmentPreviewUrls[item.id]
-                                            Box(Modifier.widthIn(max=270.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE9EEF2)).clickable{onOpenAttachment(item)}){
-                                                if(imageUrl!=null)AsyncImage(model=imageUrl,contentDescription=item.body,modifier=Modifier.fillMaxWidth().heightIn(min=110.dp,max=280.dp),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-                                                else Box(Modifier.fillMaxWidth().height(150.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=TelegramBlue,modifier=Modifier.size(25.dp),strokeWidth=2.dp)}
+                                            Column(Modifier.width(258.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE9EEF2))){
+                                                Box(Modifier.fillMaxWidth().heightIn(min=150.dp,max=290.dp).clickable{onOpenAttachment(item)},contentAlignment=Alignment.Center){
+                                                    if(imageUrl!=null){
+                                                        AsyncImage(model=imageUrl,contentDescription=if(item.body.isBlank())"تصویر ارسال‌شده" else item.body,modifier=Modifier.fillMaxWidth().heightIn(min=150.dp,max=290.dp),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                                    }else CircularProgressIndicator(color=TelegramBlue,modifier=Modifier.size(25.dp),strokeWidth=2.dp)
+                                                }
+                                                if(item.body.isNotBlank())Text(item.body,fontSize=14.sp,lineHeight=19.sp,color=Color(0xFF263746),modifier=Modifier.fillMaxWidth().background(if(wallpaper=="dark")Color(0xFF182533) else Color.White.copy(alpha=.72f)).padding(horizontal=9.dp,vertical=6.dp))
                                             }
-                                            if(item.body.isNotBlank())Text(item.body,fontSize=14.sp,modifier=Modifier.padding(top=5.dp))
                                         }
                                         "video" -> {
                                             val videoUrl=attachmentPreviewUrls[item.id]
-                                            Box(Modifier.widthIn(max=270.dp).height(160.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF202A33)).clickable{onOpenAttachment(item)},contentAlignment=Alignment.Center){
-                                                if(videoUrl!=null)AsyncImage(model=videoUrl,contentDescription=item.body,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop,alpha=.72f)
-                                                Icon(Icons.Filled.PlayArrow,"پخش ویدیو",tint=Color.White,modifier=Modifier.size(52.dp))
-                                            }
-                                            if(item.body.isNotBlank())Text(item.body,fontSize=14.sp,modifier=Modifier.padding(top=5.dp))
-                                        }
-                                        "audio" -> {
-                                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable{onOpenAttachment(item)}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                                Surface(shape=CircleShape,color=TelegramBlue,modifier=Modifier.size(43.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.PlayArrow,"پخش پیام صوتی",tint=Color.White,modifier=Modifier.size(25.dp))}}
-                                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                                                    Text(if(item.mimeType?.startsWith("audio/")==true)"پیام صوتی" else "فایل صوتی",fontWeight=FontWeight.SemiBold,fontSize=13.sp,color=Color(0xFF263746))
-                                                    Canvas(Modifier.fillMaxWidth().height(25.dp)){
-                                                        val heights=listOf(7,12,17,10,20,14,8,18,23,12,16,9,21,14,7,18,12,22,10,16,8,19,13,7,15,21,11,17,9,14)
-                                                        val gap=4.dp.toPx()
-                                                        val barWidth=2.5.dp.toPx()
-                                                        val total=heights.size*(barWidth+gap)-gap
-                                                        heights.forEachIndexed{index,h->
-                                                            val x=(size.width-total)/2f+index*(barWidth+gap)
-                                                            val half=(h.dp.toPx())/2f
-                                                            drawLine(TelegramBlue.copy(alpha=if(index<12)1f else .42f),androidx.compose.ui.geometry.Offset(x,size.height/2-half),androidx.compose.ui.geometry.Offset(x,size.height/2+half),strokeWidth=barWidth,cap=StrokeCap.Round)
-                                                        }
-                                                    }
-                                                    Text("برای پخش لمس کن",fontSize=10.sp,color=Color(0xFF71808B))
+                                            Box(Modifier.width(258.dp).height(166.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF202A33)).clickable{onOpenAttachment(item)},contentAlignment=Alignment.Center){
+                                                if(videoUrl!=null)AsyncImage(model=videoUrl,contentDescription=if(item.body.isBlank())"ویدیوی ارسال‌شده" else item.body,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop,alpha=.82f)
+                                                Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha=.48f)),contentAlignment=Alignment.Center){
+                                                    Icon(Icons.Filled.PlayArrow,"پخش ویدیو",tint=Color.White,modifier=Modifier.size(37.dp))
+                                                }
+                                                Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha=.48f)).padding(horizontal=9.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+                                                    Icon(Icons.Default.Videocam,null,tint=Color.White,modifier=Modifier.size(15.dp))
+                                                    Text(" ویدیو",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium)
                                                 }
                                             }
-                                            if(item.body.isNotBlank())Text(item.body,fontSize=13.sp)
+                                            if(item.body.isNotBlank())Text(item.body,fontSize=14.sp,lineHeight=19.sp,modifier=Modifier.padding(top=5.dp))
+                                        }
+                                        "audio" -> {
+                                            Row(Modifier.width(258.dp).clip(RoundedCornerShape(14.dp)).background(if(wallpaper=="dark")Color(0xFF23394B) else Color(0xFFEAF3FC)).clickable{onOpenAttachment(item)}.padding(horizontal=9.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                                                Surface(shape=CircleShape,color=TelegramBlue,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.PlayArrow,"پخش پیام صوتی",tint=Color.White,modifier=Modifier.size(25.dp))}}
+                                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                                    Text(if(item.mimeType?.startsWith("audio/")==true)"پیام صوتی" else "فایل صوتی",fontWeight=FontWeight.SemiBold,fontSize=13.sp,color=if(wallpaper=="dark")Color.White else Color(0xFF263746))
+                                                    Canvas(Modifier.fillMaxWidth().height(29.dp)){
+                                                        val heights=listOf(7,12,17,10,20,14,8,18,23,12,16,9,21,14,7,18,12,22,10,16,8,19,13,7,15,21,11,17,9,14)
+                                                        val gap=3.dp.toPx()
+                                                        val barWidth=2.2.dp.toPx()
+                                                        val total=heights.size*(barWidth+gap)-gap
+                                                        heights.forEachIndexed{index,h->
+                                                            val x=index*(barWidth+gap)
+                                                            val half=(h.dp.toPx())/2f
+                                                            drawLine(TelegramBlue.copy(alpha=if(index<12)1f else .38f),androidx.compose.ui.geometry.Offset(x,size.height/2-half),androidx.compose.ui.geometry.Offset(x,size.height/2+half),strokeWidth=barWidth,cap=StrokeCap.Round)
+                                                        }
+                                                    }
+                                                    Text("برای پخش لمس کن",fontSize=10.sp,color=if(wallpaper=="dark")Color(0xFFB7C7D5) else Color(0xFF71808B))
+                                                }
+                                            }
+                                            if(item.body.isNotBlank())Text(item.body,fontSize=13.sp,modifier=Modifier.padding(top=4.dp))
                                         }
                                         else -> {
-                                            Row(Modifier.fillMaxWidth().clickable{onOpenAttachment(item)}.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                                Surface(shape=RoundedCornerShape(10.dp),color=TelegramBlue.copy(alpha=.12f),modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Default.InsertDriveFile,"فایل",tint=TelegramBlue)}}
-                                                Column(Modifier.weight(1f)){Text(item.body,fontWeight=FontWeight.Medium,fontSize=14.sp);Text(item.mimeType?: "فایل",fontSize=11.sp,color=Color.Gray)}
-                                                Icon(Icons.Default.Download,"دانلود",tint=TelegramBlue,modifier=Modifier.clickable{onDownloadAttachment(item)})
+                                            Row(Modifier.width(258.dp).clip(RoundedCornerShape(13.dp)).background(if(wallpaper=="dark")Color(0xFF23394B) else Color(0xFFF1F3F5)).clickable{onOpenAttachment(item)}.padding(horizontal=10.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                                Surface(shape=RoundedCornerShape(10.dp),color=TelegramBlue.copy(alpha=.14f),modifier=Modifier.size(44.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Default.InsertDriveFile,"فایل",tint=TelegramBlue,modifier=Modifier.size(24.dp))}}
+                                                Column(Modifier.weight(1f)){
+                                                    Text(item.body.ifBlank{"فایل پیوست"},fontWeight=FontWeight.SemiBold,fontSize=13.sp,color=if(wallpaper=="dark")Color.White else Color(0xFF263746),maxLines=2)
+                                                    Text(item.mimeType?: "فایل",fontSize=10.sp,color=Color.Gray,maxLines=1)
+                                                }
+                                                IconButton(onClick={onDownloadAttachment(item)},modifier=Modifier.size(34.dp)){Icon(Icons.Default.Download,"دانلود",tint=TelegramBlue,modifier=Modifier.size(20.dp))}
                                             }
                                         }
                                     }
