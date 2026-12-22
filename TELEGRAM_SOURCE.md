@@ -16,15 +16,22 @@ The adapted UI components are in `app/src/main/java/com/iopo/chat/MainActivity.k
 - The chat-list row follows the layout proportions and hierarchy of Telegram's
   `TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java` (56 dp avatar,
   70 dp minimum row, name/preview hierarchy, inset divider), adapted to `IopoChat`.
-- The chat composer and reply strip now use a Telegram-style fixed white input surface,
+- The chat composer and reply strip use a Telegram-style fixed white input surface,
   attachment control, rounded message field, emoji control, circular send/voice action,
   and an accent-bar reply preview. The app's existing Supabase send, attachment, and
   voice-recording callbacks remain connected.
+- Message bubbles are a Compose adaptation informed by
+  `TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java`: incoming and
+  outgoing bubble colors and asymmetric corners, inline media, reply preview, reactions,
+  and read state. Long-pressing the complete bubble opens a context menu with quick
+  reactions and copy, translate, reply, forward, edit, and delete actions where applicable.
+  Those actions continue to call the app's existing handlers and Supabase-backed flows.
 
-These are source-informed Compose ports, not a direct transplant of Telegram's coupled
-Android View classes. Remaining UI areas include message cells/details, menus, and drawer. Telegram's original UI classes depend on its internal Android view framework
-and models, so they must be adapted component-by-component rather than copied as isolated
-Java files. No claim is made that the full Telegram UI has already been transferred.
+These are source-informed Compose ports, not direct transplants of Telegram's coupled
+Android View classes. Telegram's original message cell depends on its internal view
+framework, message models, theme, and controller classes, so it cannot be copied as an
+isolated Java file. Other UI areas still need adaptation component-by-component. No claim
+is made that the full Telegram UI has already been transferred.
 
 ## Build source
 
