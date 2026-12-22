@@ -2366,24 +2366,19 @@ private fun SettingsView(
         }else if(page.isBlank()){
             LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
                 item {
-                    Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Purple),modifier=Modifier.fillMaxWidth()){
-                        Column(Modifier.padding(18.dp)){
-                            Text("تنظیمات حساب و برنامه",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
-                            Text("همه چیز را مطابق سلیقه‌ات تنظیم کن.",color=Color.White.copy(alpha=.85f),fontSize=13.sp)
-                        }
-                    }
+                    Text("تنظیمات",Modifier.fillMaxWidth().padding(start=8.dp,top=4.dp,bottom=2.dp),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF707579))
                 }
                 items(entries){entry->
-                    Card(Modifier.fillMaxWidth().clickable{page=entry.second},shape=RoundedCornerShape(17.dp)){
-                        Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-                            Text(entry.first,fontSize=24.sp)
-                            Spacer(Modifier.width(13.dp))
+                    Column {
+                        Row(Modifier.fillMaxWidth().clickable{page=entry.second}.heightIn(min=66.dp).padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                            Text(entry.first,fontSize=23.sp,modifier=Modifier.width(42.dp),textAlign=TextAlign.Center)
                             Column(Modifier.weight(1f)){
-                                Text(entry.second,fontWeight=FontWeight.SemiBold)
-                                Text(entry.third,fontSize=12.sp,color=Color.Gray)
+                                Text(entry.second,fontWeight=FontWeight.Medium,color=Color(0xFF202124),fontSize=15.sp)
+                                Text(entry.third,fontSize=12.sp,color=Color(0xFF707579))
                             }
-                            Text("›",fontSize=25.sp,color=Purple)
+                            Text("›",fontSize=24.sp,color=TelegramBlue)
                         }
+                        Divider(color=Color(0xFFE9EDF0))
                     }
                 }
                 item{StatusLine(if(busy)"در حال ذخیره…" else localStatus.ifBlank{status})}
