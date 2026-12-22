@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="purple_primary">#6A1B9A</color>
+    <color name="purple_dark">#4A148C</color>
+    <color name="purple_light">#E1BEE7</color>
+    <color name="purple_bg">#F3E5F5</color>
+    <color name="purple_accent">#9C27B0</color>
+    <color name="white">#FFFFFF</color>
+    <color name="chat_text_primary">#24182D</color>
+    <color name="chat_text_secondary">#82758A</color>
+</resources>
