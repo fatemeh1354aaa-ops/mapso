@@ -51,6 +51,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -89,7 +94,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -119,7 +123,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1966,7 +1970,7 @@ private fun GroupDirectoryView(
         if(visibleGroups.isEmpty()&&!busy)Text(if(query.isBlank())"گروه عمومی‌ای پیدا نشد." else "گروهی با این نام پیدا نشد.",Modifier.padding(18.dp),color=Color.Gray)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
             items(visibleGroups,key={it.id}){group->
-                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).animateItem(),shape=RoundedCornerShape(16.dp)){
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp),shape=RoundedCornerShape(16.dp)){
                     Column(Modifier.fillMaxWidth().padding(14.dp)){
                         Text(group.title,fontWeight=FontWeight.Bold,fontSize=17.sp)
                         Spacer(Modifier.height(6.dp))
@@ -1976,7 +1980,6 @@ private fun GroupDirectoryView(
                             Text(if(group.isMember)"ورود به گروه" else "پیوستن")
                         }
                     }
-                }
                 }
             }
         }
@@ -2190,7 +2193,7 @@ private fun ChatView(
                         initialOffsetX={fullWidth->if(item.senderId==myId) fullWidth/7 else -fullWidth/7}
                     )
                 ){
-                Row(Modifier.fillMaxWidth().padding(horizontal=3.dp).animateItem(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().padding(horizontal=3.dp),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Box {
                     Surface(
                         modifier=Modifier
