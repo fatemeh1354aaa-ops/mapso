@@ -1784,7 +1784,6 @@ private fun ProfileEditView(
     }
 }
 @Composable
-@Composable
 private fun AudioWaveform(isRecording:Boolean, modifier:Modifier=Modifier){
     var phase by remember{mutableFloatStateOf(0f)}
     LaunchedEffect(isRecording){
