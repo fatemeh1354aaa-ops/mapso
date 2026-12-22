@@ -6,6 +6,7 @@
     <color name="purple_bg">#F3E5F5</color>
     <color name="purple_accent">#9C27B0</color>
     <color name="white">#FFFFFF</color>
-    <color name="chat_text_primary">#24182D</color>
-    <color name="chat_text_secondary">#82758A</color>
+    <color name="telegram_blue">#3390EC</color>
+    <color name="chat_text_primary">#212121</color>
+    <color name="chat_text_secondary">#707579</color>
 </resources>
