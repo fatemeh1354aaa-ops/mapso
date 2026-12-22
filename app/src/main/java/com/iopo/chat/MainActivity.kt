@@ -192,7 +192,11 @@ class MainActivity:ComponentActivity(){
                             {speakerEnabled=!speakerEnabled;callManager?.setSpeakerEnabled(speakerEnabled)},
                             {endCall(true)}
                         )
-                        session==null -> CenterText("در حال ساخت فضای امن vlachat…")
+                        session==null -> Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                            Text("ساخت حساب مهمان بدون ثبت‌نام")
+                            StatusLine(status)
+                            Button(onClick=::startAnonymousSession,enabled=!busy){Text("تلاش دوباره")}
+                        }
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
