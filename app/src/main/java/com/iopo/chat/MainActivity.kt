@@ -1472,6 +1472,8 @@ private fun ChatsView(
     var groupAvatar by remember{mutableStateOf<Uri?>(null)}
     val groupImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->groupAvatar=uri}
     var showCreateGroup by remember{mutableStateOf(false)}
+    var showNewMenu by remember{mutableStateOf(false)}
+    var showDirectDialog by remember{mutableStateOf(false)}
     var username by remember{mutableStateOf("")}
     var groupQuery by remember{mutableStateOf("")}
     var showSearchDialog by remember{mutableStateOf(false)}
@@ -1559,9 +1561,24 @@ private fun ChatsView(
             StatusLine(status)
             // Telegram-style chat list keeps the conversation area full-height; other sections remain in the drawer.
         }
-        FloatingActionButton(onClick={showCreateGroup=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),containerColor=Purple,contentColor=Color.White){
-            Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
+        Box(Modifier.align(Alignment.BottomEnd).padding(20.dp)){
+            FloatingActionButton(onClick={showNewMenu=true},containerColor=Purple,contentColor=Color.White){
+                Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
+            }
+            DropdownMenu(expanded=showNewMenu,onDismissRequest={showNewMenu=false}){
+                DropdownMenuItem(text={Text("گفتگوی خصوصی جدید")},onClick={showNewMenu=false;showDirectDialog=true})
+                DropdownMenuItem(text={Text("گروه جدید")},onClick={showNewMenu=false;showCreateGroup=true})
+            }
         }
+    }
+    if(showDirectDialog){
+        AlertDialog(
+            onDismissRequest={showDirectDialog=false},
+            title={Text("گفتگوی خصوصی جدید")},
+            text={OutlinedTextField(username,{username=it},singleLine=true,placeholder={Text("نام کاربری")})},
+            confirmButton={TextButton(enabled=username.isNotBlank()&&!busy,onClick={onCreateDirect(username.trim());username="";showDirectDialog=false}){Text("شروع گفتگو")}},
+            dismissButton={TextButton(onClick={showDirectDialog=false}){Text("لغو")}}
+        )
     }
     if(showSearchDialog){
         AlertDialog(
