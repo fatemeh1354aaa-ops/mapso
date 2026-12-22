@@ -119,6 +119,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.concurrent.Executors
@@ -1519,14 +1521,83 @@ private fun EmailVerificationView(email:String,status:String,busy:Boolean,onRese
     }
 }
 
+private data class PhoneCountry(val name:String,val flag:String,val dialCode:String)
+
+private val phoneCountries=listOf(
+    PhoneCountry("ایران","🇮🇷","+98"),
+    PhoneCountry("آلمان","🇩🇪","+49"),
+    PhoneCountry("آذربایجان","🇦🇿","+994"),
+    PhoneCountry("ترکیه","🇹🇷","+90"),
+    PhoneCountry("افغانستان","🇦🇫","+93"),
+    PhoneCountry("امارات","🇦🇪","+971"),
+    PhoneCountry("عراق","🇮🇶","+964"),
+    PhoneCountry("بریتانیا","🇬🇧","+44"),
+    PhoneCountry("آمریکا / کانادا","🇺🇸","+1"),
+    PhoneCountry("فرانسه","🇫🇷","+33"),
+    PhoneCountry("هلند","🇳🇱","+31"),
+    PhoneCountry("سوئد","🇸🇪","+46"),
+    PhoneCountry("روسیه","🇷🇺","+7"),
+    PhoneCountry("هند","🇮🇳","+91"),
+    PhoneCountry("پاکستان","🇵🇰","+92")
+)
+
+private fun toE164(countryCode:String,nationalNumber:String):String{
+    val digits=nationalNumber.filter{it.isDigit()}.trimStart('0')
+    return countryCode+digits
+}
+
+@Composable
+private fun PhoneNumberInput(
+    nationalNumber:String,
+    onNationalNumberChange:(String)->Unit,
+    countryCode:String,
+    onCountryCodeChange:(String)->Unit,
+    modifier:Modifier=Modifier
+){
+    var expanded by remember{mutableStateOf(false)}
+    val selected=phoneCountries.firstOrNull{it.dialCode==countryCode}?:phoneCountries.first()
+    Column(modifier){
+        Text("شماره تلفن",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+            Box{
+                OutlinedButton(onClick={expanded=true},modifier=Modifier.height(56.dp)){
+                    Text(selected.flag+" "+selected.dialCode,fontWeight=FontWeight.SemiBold)
+                    Text(" ▾")
+                }
+                DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
+                    phoneCountries.forEach{country->
+                        DropdownMenuItem(
+                            text={Text(country.flag+"  "+country.name+"  "+country.dialCode)},
+                            onClick={onCountryCodeChange.let{callback->{callback(country.dialCode);expanded=false}})
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value=nationalNumber,
+                onValueChange={value->onNationalNumberChange(value.filter{it.isDigit()}.take(15))},
+                modifier=Modifier.weight(1f),
+                placeholder={Text("شماره بدون صفر اول")},
+                singleLine=true,
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),
+                supportingText={Text("کد کشور جداگانه اضافه می‌شود؛ صفر ابتدای شماره را وارد نکن.",fontSize=10.sp)}
+            )
+        }
+    }
+}
+
 @Composable
 private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,String,Uri?)->Unit){
     var name by remember{mutableStateOf("")}
     var phone by remember{mutableStateOf("")}
+    var countryCode by remember{mutableStateOf("+98")}
     var username by remember{mutableStateOf("")}
     var bio by remember{mutableStateOf("")}
     var avatar by remember{mutableStateOf<Uri?>(null)}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){avatar=it}
+    val e164=toE164(countryCode,phone)
+    val validPhone=e164.matches(Regex("^\\+[1-9][0-9]{7,14}$"))
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
         Text("پروفایل خودت رو بساز",fontSize=25.sp,color=Purple,fontWeight=FontWeight.Bold)
         Text("برای ساخت پروفایل، شماره تلفن با کد کشور الزامی است.")
@@ -1535,8 +1606,9 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,
         else Surface(Modifier.size(104.dp),shape=CircleShape,color=Pale){Box(contentAlignment=Alignment.Center){Text("＋",fontSize=40.sp,color=Purple)}}
         TextButton(onClick={picker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy){Text("انتخاب عکس پروفایل")}
         OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("نام نمایشی")},singleLine=true)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره تلفن با کد کشور")},placeholder={Text("+4915123456789")},singleLine=true,supportingText={Text("شماره برای امنیت حساب لازم است و عمومی نمایش داده نمی‌شود.")})
+        Spacer(Modifier.height(12.dp))
+        PhoneNumberInput(phone,{phone=it},countryCode,{countryCode=it},Modifier.fillMaxWidth())
+        Text(if(validPhone)"شماره نهایی: $e164" else "کشور را انتخاب کن و شماره موبایل را بدون صفر اول وارد کن.",fontSize=11.sp,color=if(validPhone)Color(0xFF16834A) else Color.Gray,modifier=Modifier.fillMaxWidth().padding(top=3.dp))
         Spacer(Modifier.height(8.dp))
         var usernameErrorDismissed by remember{mutableStateOf(false)}
         val usernameTaken=status=="USERNAME_TAKEN" && !usernameErrorDismissed
@@ -1552,7 +1624,7 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(bio,{bio=it},Modifier.fillMaxWidth(),label={Text("بیوگرافی")},minLines=2,maxLines=4,supportingText={Text("${bio.length}/160")})
         Spacer(Modifier.height(12.dp))
-        Button(onClick={onSave(name,username,phone,bio,avatar)},enabled=!busy&&phone.matches(Regex("^\\+[1-9][0-9]{7,14}$")),modifier=Modifier.fillMaxWidth()){
+        Button(onClick={onSave(name,username,e164,bio,avatar)},enabled=!busy&&validPhone,modifier=Modifier.fillMaxWidth()){
             Text(if(busy)"در حال ذخیره..." else "ورود به vlachat")
         }
         if(status!="USERNAME_TAKEN") StatusLine(status)
