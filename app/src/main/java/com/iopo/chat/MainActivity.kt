@@ -20,6 +20,8 @@ import android.os.Looper
 import android.os.Handler
 import android.os.Environment
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -173,6 +175,7 @@ class MainActivity:ComponentActivity(){
 
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        hideNavigationBar()
         store=SecureSessionStore(this)
         localDeviceId=getSharedPreferences("iopo_device",MODE_PRIVATE).getString("id",null)?:java.util.UUID.randomUUID().toString().also{getSharedPreferences("iopo_device",MODE_PRIVATE).edit().putString("id",it).apply()}
         session=store.load()
@@ -239,6 +242,21 @@ class MainActivity:ComponentActivity(){
                     }
                 }
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus:Boolean){
+        super.onWindowFocusChanged(hasFocus)
+        if(hasFocus) hideNavigationBar()
+    }
+
+    private fun hideNavigationBar(){
+        WindowInsetsControllerCompat(window,window.decorView).let { controller ->
+            controller.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+        if(Build.VERSION.SDK_INT>=29){
+            window.isNavigationBarContrastEnforced=false
         }
     }
 
@@ -732,14 +750,21 @@ class MainActivity:ComponentActivity(){
             runOnUiThread{profileAvatar=url;busy=false;status="عکس پروفایل به‌روزرسانی شد."}
         }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"بارگذاری عکس ناموفق بود"}}}
     }
-    private fun newGroup(title:String){
+    private fun newGroup(title:String,avatarUri:Uri?){
         val s=session?:return
         if(title.isBlank())return
         busy=true
         worker.execute{
-            try{val group=api.createGroup(s,title);val list=api.chats(s)
-                runOnUiThread{chats=list;busy=false;openChat(group)}}
-            catch(e:Exception){runOnUiThread{busy=false;status=groupActionError(e,"ساخت گروه ناموفق بود")}}
+            try{
+                val group=api.createGroup(s,title)
+                avatarUri?.let{uri->
+                    val mime=contentResolver.getType(uri)?: "image/jpeg"
+                    val bytes=contentResolver.openInputStream(uri)?.use{it.readBytes()}?:error("خواندن عکس گروه ناموفق بود.")
+                    api.uploadGroupAvatar(s,group.id,"group-avatar",mime,bytes)
+                }
+                val list=api.chats(s)
+                runOnUiThread{chats=list;busy=false;openChat(group)}
+            }catch(e:Exception){runOnUiThread{busy=false;status=groupActionError(e,"ساخت گروه ناموفق بود")}}
         }
     }
 
@@ -1371,11 +1396,13 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,
 private fun ChatsView(
     chats:List<IopoChat>,publicGroups:List<IopoChat>,status:String,busy:Boolean,unread:Int,foldersEnabled:Boolean,
     customFolders:List<IopoChatFolder>,folderMemberships:Map<String,Set<String>>,
-    onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,onSearchGroups:(String)->Unit,onJoinGroup:(IopoChat)->Unit,
+    onOpen:(IopoChat)->Unit,onCreate:(String,Uri?)->Unit,onCreateDirect:(String)->Unit,onSearchGroups:(String)->Unit,onJoinGroup:(IopoChat)->Unit,
     onCreateFolder:(String)->Unit,onAddToFolder:(String,String)->Unit,onDeleteFolder:(String)->Unit,onShowcase:()->Unit,
     onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
 ){
     var title by remember{mutableStateOf("")}
+    var groupAvatar by remember{mutableStateOf<Uri?>(null)}
+    val groupImagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->groupAvatar=uri}
     var showCreateGroup by remember{mutableStateOf(false)}
     var username by remember{mutableStateOf("")}
     var groupQuery by remember{mutableStateOf("")}
@@ -1477,8 +1504,15 @@ private fun ChatsView(
         AlertDialog(
             onDismissRequest={showCreateGroup=false},
             title={Text("ساخت گروه جدید")},
-            text={OutlinedTextField(value=title,onValueChange={title=it},label={Text("نام گروه")},singleLine=true,modifier=Modifier.fillMaxWidth())},
-            confirmButton={TextButton(onClick={val value=title.trim();if(value.isNotEmpty()&&!busy){onCreate(value);title="";showCreateGroup=false}},enabled=title.isNotBlank()&&!busy){Text("ساخت گروه")}},
+            text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+                    if(groupAvatar!=null) AsyncImage(model=groupAvatar,contentDescription="عکس گروه",modifier=Modifier.size(76.dp).clip(CircleShape))
+                    else Box(Modifier.size(76.dp).clip(CircleShape).background(Pale),contentAlignment=Alignment.Center){Text("👥",fontSize=30.sp)}
+                }
+                OutlinedButton(onClick={groupImagePicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()){Text(if(groupAvatar==null)"انتخاب عکس گروه" else "تغییر عکس گروه")}
+                OutlinedTextField(value=title,onValueChange={title=it},label={Text("نام گروه")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            }},
+            confirmButton={TextButton(onClick={val value=title.trim();if(value.isNotEmpty()&&!busy){onCreate(value,groupAvatar);title="";groupAvatar=null;showCreateGroup=false}},enabled=title.isNotBlank()&&!busy){Text("ساخت گروه")}},
             dismissButton={TextButton(onClick={showCreateGroup=false}){Text("لغو")}}
         )
     }
@@ -1858,9 +1892,20 @@ private fun ChatView(
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal=8.dp)){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                OutlinedTextField(
+                    value=draft,onValueChange={draft=it},
+                    modifier=Modifier.weight(1f).defaultMinSize(minHeight=54.dp),
+                    placeholder={Text("پیامت را بنویس...")},
+                    minLines=1,maxLines=5
+                )
+                IconButton(onClick={onSend(draft,silentSend);draft=""},enabled=!busy&&draft.isNotBlank(),modifier=Modifier.size(50.dp)){
+                    Icon(Icons.Default.Send,"ارسال",tint=Purple)
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
                 Box{
-                    TextButton(onClick={attachmentMenu=true},enabled=!busy){Text("📎")}
+                    TextButton(onClick={attachmentMenu=true},enabled=!busy){Text("📎 فایل")}
                     DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
                         DropdownMenuItem(text={Text("🖼 عکس")},onClick={attachmentMenu=false;imagePicker.launch(arrayOf("image/*"))})
                         DropdownMenuItem(text={Text("🎬 ویدیو")},onClick={attachmentMenu=false;videoPicker.launch(arrayOf("video/*"))})
@@ -1868,13 +1913,9 @@ private fun ChatView(
                         DropdownMenuItem(text={Text("📁 فایل")},onClick={attachmentMenu=false;filePicker.launch(arrayOf("*/*"))})
                     }
                 }
-                TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹" else "🎙")}
-                TextButton(onClick={speechStatus="";if(ContextCompat.checkSelfPermission(chatContext,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)},enabled=!busy&&!isRecording){Text("🎤 متن")}
-                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
-                OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
-                IconButton(onClick={onSend(draft,silentSend);draft=""},enabled=!busy&&draft.isNotBlank()){
-                    Icon(Icons.Default.Send,"ارسال",tint=Purple)
-                }
+                TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹ ضبط" else "🎙 ویس")}
+                TextButton(onClick={speechStatus="";if(ContextCompat.checkSelfPermission(chatContext,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)},enabled=!busy&&!isRecording){Text("🎤 وویس به متن")}
+                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍 موقعیت")}
             }
             if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=Purple)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
