@@ -1648,7 +1648,7 @@ private fun ChatsView(
                     FilterChip(selected=videoSearchMode,onClick={videoSearchMode=true},label={Text("ویدیوها")})
                 }
                 OutlinedTextField(groupQuery,{groupQuery=it},singleLine=true,modifier=Modifier.fillMaxWidth(),placeholder={Text(if(videoSearchMode)"عنوان یا کپشن ویدیو" else "شناسه گروه یا @نام‌کاربری")},leadingIcon={Icon(Icons.Default.Search,null,tint=Purple)})
-                Text(if(videoSearchMode)"ویدیوهای گفتگوهای موجود جست‌وجو می‌شوند." else "شناسه گروه یا نام کاربری را وارد کن؛ نتیجه را لمس کن تا وارد شوی.",fontSize=12.sp,color=Color.Gray)
+                Text(if(videoSearchMode)"ویدیوهای گفتگوهای موجود جست‌وجو می‌شوند." else "نام کاربری یا شماره تلفن را وارد کن؛ جست‌وجوی شماره فقط بین مخاطبان گفتگوی دونفره انجام می‌شود که نمایش شماره را روشن کرده‌اند.",fontSize=12.sp,color=Color.Gray)
                 if(busy)Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text("  دارم می‌گردم…",color=Purple,fontSize=13.sp)}
             }},
             confirmButton={TextButton(enabled=groupQuery.isNotBlank()&&!busy,onClick={onSearchGroups((if(videoSearchMode)"video:" else "")+groupQuery.trim());showSearchDialog=false}){Text("جست‌وجو")}},
@@ -1661,7 +1661,7 @@ private fun ChatsView(
             title={Text(result.title,fontWeight=FontWeight.Bold,color=Purple)},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(when(result.type){
-                    "user"->"نام کاربری: @${result.description}"
+                    "user"->"نام کاربری: @${result.description}"+(result.phone?.let{"\nشماره تلفن: $it"}?:"")"
                     "video"->"ویدیویی از گفتگوی «${result.title}»"
                     else->"گروه عمومی"
                 },color=Color.Gray)
@@ -2395,8 +2395,8 @@ private fun SettingsView(
                     Button(onClick=onOpenProfile,modifier=Modifier.fillMaxWidth()){Text("بازکردن ویرایش پروفایل")}
                 }
                 "حریم خصوصی" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text("شماره تلفن در پروفایل خصوصی ذخیره می‌شود و به‌صورت عمومی برای همه کاربران نمایش داده نمی‌شود.",color=Color.Gray)
-                    Text("برای حفظ امنیت حساب، نمایش عمومی شماره تلفن فعال نمی‌شود.",fontSize=12.sp,color=Purple)
+                    Text("شماره تلفن به‌صورت پیش‌فرض خصوصی است. با روشن‌کردن گزینه زیر، فقط افرادی که از قبل گفتگوی دونفره با تو دارند می‌توانند شماره‌ات را ببینند یا در همان محدوده با شماره جست‌وجو کنند.",color=Color.Gray)
+                    SettingSwitch("نمایش شماره برای مخاطبان گفتگوی دونفره",settings.phonePublic){onSave(settings.copy(phonePublic=it))}\n                    Text("شماره در فهرست عمومی قرار نمی‌گیرد و افراد غریبه نمی‌توانند با شماره پیدایت کنند.",fontSize=12.sp,color=Purple)
                 }
                 "تغییر شماره تلفن" -> Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("شماره فعلی: ${phone.ifBlank{"ثبت نشده"}}",fontWeight=FontWeight.Bold)
