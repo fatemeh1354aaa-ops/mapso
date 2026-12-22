@@ -123,8 +123,8 @@ private val PurpleBg=Color(0xFFF4F7FA)
 private val PurpleAccent=Color(0xFF3390EC)
 private val Pale=PurpleLight
 private val TgHeader=Color.White
-private val TgChatBg=Color.White
-private val TgOutgoing=Color(0xFFEAF2FB)
+private val TgChatBg=Color(0xFFDCE5EC)
+private val TgOutgoing=Color(0xFFEEFFDE)
 private val TgIncoming=Color(0xFFFFFFFF)
 
 class MainActivity:ComponentActivity(){
@@ -256,15 +256,7 @@ class MainActivity:ComponentActivity(){
                         active!=null -> "chat"
                         else -> "chats"
                     }
-                    AnimatedContent(
-                        targetState=activeScreen,
-                        transitionSpec={
-                            (fadeIn(animationSpec=tween(170))+slideInHorizontally(animationSpec=tween(170)){it/22}) togetherWith
-                            (fadeOut(animationSpec=tween(110))+slideOutHorizontally(animationSpec=tween(110)){-it/22})
-                        },
-                        label="telegram-screen-transition"
-                    ){ screen ->
-                    when(screen){
+                    when(activeScreen){
                         "call" -> CallView(
                             callManager!!,activeCallType=="video",callStatus,micEnabled,cameraEnabled,speakerEnabled,
                             {micEnabled=!micEnabled;callManager?.setMicrophoneEnabled(micEnabled)},
@@ -297,11 +289,10 @@ class MainActivity:ComponentActivity(){
                             ::createChatFolder,::addChatToFolder,::deleteChatFolder,{showcaseScreen=true;loadShowcase()},
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
-                    }
                     IopoSideDrawer(
                         visible=menuScreen,
                         displayName=profileName,
-                        email=session?.email.orEmpty(),
+                        phone=profilePhone,
                         avatar=profileAvatar,
                         chatCount=chats.size,
                         onDismiss={menuScreen=false},
@@ -1750,81 +1741,73 @@ private fun ChatsView(
 
 @Composable
 private fun IopoSideDrawer(
-    visible:Boolean,displayName:String,email:String,avatar:String,chatCount:Int,
+    visible:Boolean,displayName:String,phone:String,avatar:String,chatCount:Int,
     onDismiss:()->Unit,onProfile:()->Unit,onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onGroups:()->Unit
 ){
-    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterStart){
-        if(visible){
+    if(visible){
+        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterStart){
             Box(
                 Modifier.fillMaxSize()
-                    .background(Color.Black.copy(alpha=.48f))
+                    .background(Color.Black.copy(alpha=.42f))
                     .clickable(onClick=onDismiss)
             )
-        }
-        AnimatedVisibility(
-            visible=visible,
-            enter=slideInHorizontally(
-                initialOffsetX={-it},
-                animationSpec=spring(dampingRatio=0.82f,stiffness=Spring.StiffnessMediumLow)
-            )+fadeIn(animationSpec=androidx.compose.animation.core.tween(durationMillis=120)),
-            exit=slideOutHorizontally(
-                targetOffsetX={-it},
-                animationSpec=spring(dampingRatio=0.9f,stiffness=Spring.StiffnessMedium)
-            )+fadeOut(animationSpec=androidx.compose.animation.core.tween(durationMillis=100))
-        ){
             Surface(
-                modifier=Modifier.fillMaxHeight().fillMaxWidth(.83f).widthIn(max=380.dp),
-                shape=RoundedCornerShape(topEnd=0.dp,bottomEnd=0.dp),
-                color=MaterialTheme.colorScheme.surface,
-                shadowElevation=20.dp
+                modifier=Modifier.fillMaxHeight().fillMaxWidth(.84f).widthIn(max=340.dp),
+                shape=RoundedCornerShape(0.dp),
+                color=Color.White,
+                shadowElevation=18.dp
             ){
                 Column(Modifier.fillMaxSize()){
                     Column(
-                        Modifier.fillMaxWidth().background(TelegramBlue).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
+                        Modifier.fillMaxWidth()
+                            .background(TelegramBlue)
+                            .padding(start=18.dp,end=18.dp,top=30.dp,bottom=18.dp)
                     ){
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            Box(
-                                Modifier.size(66.dp).clip(CircleShape).background(Color.White.copy(alpha=.18f)),
-                                contentAlignment=Alignment.Center
-                            ){
-                                if(avatar.isNotBlank()){
-                                    AsyncImage(model=avatar,contentDescription="عکس پروفایل",modifier=Modifier.fillMaxSize().clip(CircleShape))
-                                }else{
-                                    Text(displayName.trim().firstOrNull()?.uppercase()?: "I",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
-                                }
+                        Box(
+                            Modifier.size(66.dp).clip(CircleShape).background(Color.White.copy(alpha=.22f)),
+                            contentAlignment=Alignment.Center
+                        ){
+                            if(avatar.isNotBlank()){
+                                AsyncImage(model=avatar,contentDescription="عکس پروفایل",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                            }else{
+                                Text(displayName.trim().firstOrNull()?.uppercase()?: "V",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
                             }
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)){
-                                Text(displayName.ifBlank{"کاربر vlachat"},color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
-                                Text(email.ifBlank{"حساب کاربری"},color=Color.White.copy(alpha=.82f),fontSize=12.sp,maxLines=1)
-                            }
-                            TextButton(onClick=onDismiss){Text("✕",color=Color.White,fontSize=20.sp)}
                         }
-                        Spacer(Modifier.height(18.dp))
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("vlachat",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold)
-                            Spacer(Modifier.weight(1f))
-                            Text("$chatCount گفتگو",color=Color.White.copy(alpha=.9f),fontSize=12.sp)
-                        }
+                        Spacer(Modifier.height(13.dp))
+                        Text(displayName.ifBlank{"کاربر vlachat"},color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                        Text(phone.ifBlank{"شماره تلفن ثبت نشده"},color=Color.White.copy(alpha=.86f),fontSize=13.sp,maxLines=1)
+                        Spacer(Modifier.height(13.dp))
+                        Text("$chatCount گفتگو",color=Color.White.copy(alpha=.9f),fontSize=12.sp)
                     }
                     Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=8.dp,vertical=12.dp),
-                        verticalArrangement=Arrangement.spacedBy(2.dp)
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top=8.dp),
+                        verticalArrangement=Arrangement.spacedBy(1.dp)
                     ){
-                        DrawerMenuItem("👥","گروه‌ها","گروه‌های عمومی و عضویت",onGroups)
-                        DrawerMenuItem("👤","پروفایل من","عکس و اطلاعات حساب",onProfile)
-                        DrawerMenuItem("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید",onNotifications)
-                        Divider(Modifier.padding(vertical=8.dp),color=Color(0xFFE7EBEF))
-                        DrawerMenuItem("⚙","تنظیمات","حساب، حریم خصوصی و ظاهر",onSettings)
+                        @Composable
+                        fun MenuRow(icon:String,label:String,onClick:()->Unit){
+                            Row(
+                                Modifier.fillMaxWidth().height(52.dp).clickable(onClick=onClick).padding(horizontal=18.dp),
+                                verticalAlignment=Alignment.CenterVertically
+                            ){
+                                Box(Modifier.width(38.dp),contentAlignment=Alignment.CenterStart){
+                                    Text(icon,fontSize=21.sp,color=TelegramBlue)
+                                }
+                                Text(label,color=Color(0xFF202A35),fontSize=15.sp,fontWeight=FontWeight.Medium)
+                            }
+                        }
+                        MenuRow("👥","گروه‌های عمومی",onGroups)
+                        MenuRow("👤","پروفایل من",onProfile)
+                        MenuRow("🔔","اعلان‌ها",onNotifications)
+                        Divider(Modifier.padding(vertical=7.dp),color=Color(0xFFE7EBEF))
+                        MenuRow("⚙","تنظیمات",onSettings)
                     }
-                    Divider(color=MaterialTheme.colorScheme.outlineVariant)
+                    Divider(color=Color(0xFFE7EBEF))
                     Row(
-                        Modifier.fillMaxWidth().clickable(onClick=onLogout).padding(horizontal=22.dp,vertical=19.dp),
+                        Modifier.fillMaxWidth().height(54.dp).clickable(onClick=onLogout).padding(horizontal=18.dp),
                         verticalAlignment=Alignment.CenterVertically
                     ){
-                        Text("🚪",fontSize=21.sp)
-                        Spacer(Modifier.width(14.dp))
-                        Text("خروج از حساب",color=Color(0xFFB3261E),fontWeight=FontWeight.SemiBold)
+                        Box(Modifier.width(38.dp),contentAlignment=Alignment.CenterStart){Text("↪",fontSize=22.sp,color=Color(0xFFE05252))}
+                        Text("خروج از حساب",color=Color(0xFFE05252),fontSize=15.sp,fontWeight=FontWeight.Medium)
                     }
                 }
             }
@@ -1985,14 +1968,18 @@ private fun ChatView(
     }
     val chatBackground=when(wallpaper){"white"->Color.White;"dark"->Color(0xFF17212B);else->TgChatBg}
     Column(Modifier.fillMaxSize().background(chatBackground)){
-        Row(Modifier.fillMaxWidth().background(TgHeader).padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().height(56.dp).background(TgHeader).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=TelegramBlue)}
             if(searchQuery.isNotEmpty()){
                 OutlinedTextField(searchQuery,{searchQuery=it},Modifier.weight(1f),singleLine=true,placeholder={Text("جست‌وجو در پیام‌ها")})
                 TextButton(onClick={searchQuery=""}){Text("بستن",color=TelegramBlue)}
             }else{
-                Box(Modifier.size(40.dp).clip(CircleShape).background(TelegramBlue.copy(alpha=.10f)),contentAlignment=Alignment.Center){
-                    Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=TelegramBlue,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
+                Box(Modifier.size(42.dp).clip(CircleShape).background(TelegramBlue.copy(alpha=.10f)),contentAlignment=Alignment.Center){
+                    if(!chat.avatarUrl.isNullOrBlank()){
+                        AsyncImage(model=chat.avatarUrl,contentDescription="تصویر گفتگو",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                    }else{
+                        Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=TelegramBlue,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
+                    }
                 }
                 Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f).clickable(enabled=chat.type=="group"){groupInfoVisible=true;groupBioDraft=chat.description;onLoadGroupMembers()}){
