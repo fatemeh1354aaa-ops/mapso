@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/chat_view_profile" android:title="مشاهده پروفایل" />
+    <item android:id="@+id/chat_search" android:title="جست‌وجو" />
+    <item android:id="@+id/chat_voice_call" android:title="تماس صوتی" />
+    <item android:id="@+id/chat_video_call" android:title="تماس تصویری" />
+    <item android:id="@+id/chat_mute" android:title="بی‌صدا کردن" />
+    <item android:id="@+id/chat_clear_history" android:title="پاک کردن تاریخچه" />
+    <item android:id="@+id/chat_delete" android:title="حذف گفتگو" />
+</menu>
