@@ -3219,3 +3219,4 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
     }
 
 }
+}
