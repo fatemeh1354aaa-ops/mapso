@@ -1527,6 +1527,7 @@ private fun ChatsView(
     var username by remember{mutableStateOf("")}
     var groupQuery by remember{mutableStateOf("")}
     var videoSearchMode by remember{mutableStateOf(false)}
+    var selectedSearchResult by remember{mutableStateOf<IopoChat?>(null)}
     var showSearchDialog by remember{mutableStateOf(false)}
     var selectedFolder by remember{mutableStateOf("همه")}
     var folderName by remember{mutableStateOf("")}
@@ -1559,14 +1560,14 @@ private fun ChatsView(
             if(publicGroups.isNotEmpty()){
                 Text(if(publicGroups.first().type=="video")"ویدیوهای پیدا شده" else "نتایج جست‌وجو",Modifier.padding(start=16.dp,top=8.dp,bottom=4.dp),fontWeight=FontWeight.Bold,color=Purple)
                 publicGroups.forEach{group->
-                    Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).clickable{if(!busy)onJoinGroup(group)},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+                    Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).clickable{selectedSearchResult=group},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
                         Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
                             Surface(shape=CircleShape,color=PurpleBg,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Text(if(group.type=="user")"@" else if(group.type=="video")"▶" else "👥",color=Purple,fontWeight=FontWeight.Bold)}}
                             Column(Modifier.weight(1f).padding(horizontal=10.dp)){
                                 Text(group.title,fontWeight=FontWeight.Bold,color=Color(0xFF2D2140))
                                 Text(when(group.type){"user"->"نام کاربری: @${group.description}";"video"->group.description.ifBlank{"ویدیو در گفتگو"};else->group.description.ifBlank{"گروه عمومی"}},fontSize=12.sp,color=Color.Gray,maxLines=2)
                             }
-                            TextButton(onClick={onJoinGroup(group)},enabled=!busy){Text(when(group.type){"user"->"گفتگو";"video"->"بازکردن";else->"پیوستن"})}
+                            TextButton(onClick={selectedSearchResult=group},enabled=!busy){Text("مشاهده")}
                         }
                     }
                 }
@@ -1646,6 +1647,24 @@ private fun ChatsView(
             }},
             confirmButton={TextButton(enabled=groupQuery.isNotBlank()&&!busy,onClick={onSearchGroups((if(videoSearchMode)"video:" else "")+groupQuery.trim());showSearchDialog=false}){Text("جست‌وجو")}},
             dismissButton={TextButton(onClick={showSearchDialog=false}){Text("لغو")}}
+        )
+    }
+    selectedSearchResult?.let{result->
+        AlertDialog(
+            onDismissRequest={selectedSearchResult=null},
+            title={Text(result.title,fontWeight=FontWeight.Bold,color=Purple)},
+            text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(when(result.type){
+                    "user"->"نام کاربری: @${result.description}"
+                    "video"->"ویدیویی از گفتگوی «${result.title}»"
+                    else->"گروه عمومی"
+                },color=Color.Gray)
+                if(result.type=="group"&&result.description.isNotBlank())Text(result.description)
+                if(result.type=="video"&&result.description.isNotBlank())Text(result.description)
+                if(result.type=="group")Text("برای دیدن پیام‌های گروه، اول باید عضو شوی.",fontSize=12.sp,color=Purple)
+            }},
+            confirmButton={TextButton(enabled=!busy,onClick={selectedSearchResult=null;onJoinGroup(result)}){Text(when(result.type){"user"->"شروع گفتگو";"video"->"بازکردن گفتگو";else->"پیوستن به گروه"})}},
+            dismissButton={TextButton(onClick={selectedSearchResult=null}){Text("بستن")}}
         )
     }
     if(showFolderDialog){
