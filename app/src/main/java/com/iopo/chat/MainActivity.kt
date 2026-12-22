@@ -2416,7 +2416,7 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
     Text("دیدن "+p.commentCount+" دیدگاه",Modifier.clickable{onComments(p)}.padding(14.dp),fontSize=12.sp,color=Color.Gray);Divider()
    }
   }}
-  VlaBottomBar("showcase",onChats,{compose=true},onSettings)
+  VlaBottomBar("showcase",onChats,{},onSettings)
   StatusLine(status)
  }
  if(compose)AlertDialog(onDismissRequest={compose=false},title={Text("انتشار در ویترین")},text={Column{Row{FilterChip(type=="post",{type="post"},{Text("پست")});FilterChip(type=="story",{type="story"},{Text("استوری")})};OutlinedTextField(body,{body=it},label={Text("متن یا کپشن")});Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={imagePicker.launch("image/*")}){Text("انتخاب عکس")};OutlinedButton(onClick={videoPicker.launch("video/*")}){Text("انتخاب ویدیو")}}
@@ -2443,7 +2443,6 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
                     }
                 }
                 if(story.body.isNotBlank())Text(story.body,color=Color.White,fontSize=16.sp,modifier=Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha=.4f)).padding(18.dp))
-                Box(Modifier.fillMaxSize().clickable{activeStory=null})
             }
         }
     }
