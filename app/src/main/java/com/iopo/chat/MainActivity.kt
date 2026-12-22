@@ -1499,8 +1499,8 @@ private fun ChatsView(
         else->if(activeCustomFolder!=null)chats.filter{it.id in (folderMemberships[activeCustomFolder.id]?:emptySet())} else chats
     }
     Box(Modifier.fillMaxSize()){
-        Column(Modifier.fillMaxSize()){
-            Row(Modifier.fillMaxWidth().background(TgHeader).padding(horizontal=8.dp, vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.fillMaxSize().background(Color(0xFF0F071C))){
+            Row(Modifier.fillMaxWidth().background(Color(0xFF1A0D2E)).padding(horizontal=8.dp, vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
                 IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منو",tint=Color.White)}
                 Column(Modifier.weight(1f)){
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -1526,7 +1526,7 @@ private fun ChatsView(
             }
 
             if(foldersEnabled){
-                Row(Modifier.fillMaxWidth().background(TgHeader).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().background(Color(0xFF1A0D2E)).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
                     (listOf("همه","خصوصی","گروه‌ها")+customFolders.map{it.name}).forEach{folder->
                         TextButton(onClick={selectedFolder=folder},contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp)){
                             Text(folder,color=if(selectedFolder==folder)Color.White else Color(0xFFD5E4EF),fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal,fontSize=13.sp)
@@ -1535,9 +1535,9 @@ private fun ChatsView(
                     TextButton(onClick={showFolderDialog=true},contentPadding=PaddingValues(horizontal=9.dp)){Text("＋",color=Color.White,fontSize=18.sp)}
                 }
             }
-            if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
-            else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color.Gray)
-            LazyColumn(modifier=Modifier.weight(1f).fillMaxWidth().background(Color.White),contentPadding=PaddingValues(bottom=104.dp)){
+            if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color(0xFFB39DDB))
+            else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color(0xFFB39DDB))
+            LazyColumn(modifier=Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0F071C)),contentPadding=PaddingValues(bottom=104.dp)){
                 items(visibleChats,key={it.id}){chat->
                     Column(Modifier.fillMaxWidth()){
                         Row(
@@ -1557,11 +1557,11 @@ private fun ChatsView(
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center){
-                                Text(chat.title,fontWeight=FontWeight.Bold,fontSize=16.sp,maxLines=1,color=Color(0xFF1C1B1F))
+                                Text(chat.title,fontWeight=FontWeight.Bold,fontSize=16.sp,maxLines=1,color=Color.White)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     if(chat.type=="group")"گروه · برای دیدن پیام‌ها وارد شو" else "گفتگوی خصوصی",
-                                    color=Color(0xFF757575),fontSize=13.sp,maxLines=1
+                                    color=Color(0xFFB39DDB),fontSize=13.sp,maxLines=1
                                 )
                             }
                             Box{
@@ -1572,7 +1572,7 @@ private fun ChatsView(
                                 }
                             }
                         }
-                        Divider(color=Color(0xFFE6E6E6),thickness=0.6.dp,modifier=Modifier.padding(start=78.dp))
+                        Divider(color=Color(0x33B39DDB),thickness=0.6.dp,modifier=Modifier.padding(start=78.dp))
                     }
                 }
             }
@@ -1759,45 +1759,6 @@ private fun DrawerMenuItem(icon:String,title:String,subtitle:String,onClick:()->
     }
 }
 @Composable
-private fun MenuView(
-    email:String,chatCount:Int,onBack:()->Unit,onSettings:()->Unit,
-    onNotifications:()->Unit,onProfile:()->Unit,onLogout:()->Unit
-){
-    Column(Modifier.fillMaxSize()){
-        Row(Modifier.fillMaxWidth().background(Purple).padding(18.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=onBack){Text("بازگشت",color=Color.White)}
-            Text("منوی vlachat",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
-        }
-        LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            item {
-                Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Purple)){
-                    Column(Modifier.padding(20.dp)){
-                        Text("vlachat",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                        Text("حساب کاربری",color=Color.White.copy(alpha=.9f),fontSize=14.sp)
-                        if(email.isNotBlank())Text(email,color=Color.White,fontSize=13.sp)
-                        Spacer(Modifier.height(12.dp))
-                        Text("$chatCount گفتگو",color=Color.White,fontWeight=FontWeight.SemiBold)
-                    }
-                }
-            }
-            item { MenuEntry("👤","پروفایل من","نام نمایشی و عکس پروفایل"){onProfile()} }
-            item { MenuEntry("⚙️","تنظیمات","ظاهر و حریم خصوصی"){onSettings()} }
-            item { MenuEntry("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید"){onNotifications()} }
-            item { MenuEntry("✨","فضای قابلیت‌های آینده","این بخش فعلاً آمادهٔ شخصی‌سازی است",enabled=false){} }
-            item {
-                Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
-                    Column(Modifier.padding(16.dp)){
-                        Text("منو در حال آماده‌سازی است",fontWeight=FontWeight.Bold)
-                        Text("بعداً می‌توانی بگویی چه گزینه‌هایی اینجا قرار بگیرند؛ فعلاً چیزی را به‌عنوان قابلیت فعال نمایش نمی‌دهیم.",fontSize=13.sp,color=Color.Gray)
-                    }
-                }
-            }
-            item { OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Text("خروج از حساب")} }
-        }
-    }
-}
-
-@Composable
 private fun ProfileEditView(
     currentName:String,avatarUrl:String,status:String,busy:Boolean,
     onSave:(String)->Unit,onAvatar:(Uri)->Unit,onBack:()->Unit
@@ -1819,17 +1780,6 @@ private fun ProfileEditView(
             Button(onClick={onSave(name)},enabled=!busy&&name.trim().length in 2..40,modifier=Modifier.fillMaxWidth()){Text("ذخیره تغییرات")}
             StatusLine(if(busy)"در حال ذخیره…" else status)
             Text("عکس فقط برای پروفایل عمومی استفاده می‌شود. از بارگذاری اطلاعات خصوصی خودداری کن.",fontSize=12.sp,color=Color.Gray)
-        }
-    }
-}
-@Composable
-private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=true,onClick:()->Unit){
-    Card(Modifier.fillMaxWidth().clickable(enabled=enabled,onClick=onClick),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-        Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-            Text(emoji,fontSize=25.sp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color.Gray)}
-            if(enabled)Text("›",fontSize=24.sp,color=Purple) else Text("به‌زودی",fontSize=11.sp,color=Purple)
         }
     }
 }
