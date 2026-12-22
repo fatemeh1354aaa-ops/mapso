@@ -1189,79 +1189,88 @@ private fun ChatsView(
     onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
 ){
     var title by remember{mutableStateOf("")}
+    var showCreateGroup by remember{mutableStateOf(false)}
     var username by remember{mutableStateOf("")}
     var groupQuery by remember{mutableStateOf("")}
     var selectedFolder by remember{mutableStateOf("همه")}
     val visibleChats=when(selectedFolder){"خصوصی"->chats.filter{it.type=="direct"};"گروه‌ها"->chats.filter{it.type=="group"};else->chats}
-    Column(Modifier.fillMaxSize()){
-        Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                Column{
-                    Text("vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp)
-                    Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
-                    Text("ارتباط ساده، امن و دونفره",color=Color.White.copy(alpha=.82f),fontSize=12.sp)
-                }
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
-                    TextButton(onClick=onMenu){Text("☰",color=Color.White,fontSize=22.sp)}
-                    TextButton(onClick=onSettings){Text("تنظیمات",color=Color.White)}
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-            OutlinedTextField(title,{title=it},Modifier.weight(1f),label={Text("نام گروه جدید")},singleLine=true)
-            Spacer(Modifier.width(8.dp))
-            Button(onClick={onCreate(title);title=""},enabled=!busy&&title.isNotBlank()){Text("ساخت گروه")}
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-            OutlinedTextField(groupQuery,{groupQuery=it},Modifier.weight(1f),label={Text("جست‌وجوی گروه‌های عمومی")},singleLine=true)
-            Spacer(Modifier.width(8.dp))
-            Button(onClick={onSearchGroups(groupQuery)},enabled=!busy&&groupQuery.isNotBlank()){Text("جست‌وجو")}
-        }
-        if(publicGroups.isNotEmpty()){
-            Text("گروه‌های پیدا شده",Modifier.padding(start=16.dp,top=6.dp),fontWeight=FontWeight.Bold,color=Purple)
-            publicGroups.forEach{group->
-                Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),shape=RoundedCornerShape(14.dp)){
-                    Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                        Text("👥 ${group.title}",modifier=Modifier.weight(1f),fontWeight=FontWeight.Medium)
-                        TextButton(onClick={onJoinGroup(group)},enabled=!busy){Text("عضویت")}
+    Box(Modifier.fillMaxSize()){
+        Column(Modifier.fillMaxSize()){
+            Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                    Column{
+                        Text("vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp)
+                        Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+                        Text("ارتباط ساده، امن و دونفره",color=Color.White.copy(alpha=.82f),fontSize=12.sp)
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
+                        TextButton(onClick=onMenu){Text("☰",color=Color.White,fontSize=22.sp)}
                     }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-            OutlinedTextField(username,{username=it},Modifier.weight(1f),label={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true)
-            Spacer(Modifier.width(8.dp))
-            Button(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Text("گفتگو")}
-        }
-        if(foldersEnabled){
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                listOf("همه","خصوصی","گروه‌ها").forEach{folder->
-                    TextButton(onClick={selectedFolder=folder}){
-                        Text(folder,color=if(selectedFolder==folder)Purple else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal)
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                OutlinedTextField(groupQuery,{groupQuery=it},Modifier.weight(1f),label={Text("جست‌وجوی گروه‌های عمومی")},singleLine=true)
+                Spacer(Modifier.width(8.dp))
+                Button(onClick={onSearchGroups(groupQuery)},enabled=!busy&&groupQuery.isNotBlank()){Text("جست‌وجو")}
             }
-        }
-        if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
-        else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color.Gray)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
-            items(visibleChats){chat->
-                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(chat)},
-                    colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
-                    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(if(chat.type=="group")"👥" else "💬",fontSize=22.sp)
-                        Spacer(Modifier.width(12.dp))
-                        Column{
-                            Text(chat.title,fontWeight=FontWeight.Bold)
-                            Text(if(chat.type=="group")"گروه" else "گفتگوی خصوصی",color=Color.Gray,fontSize=12.sp)
+            if(publicGroups.isNotEmpty()){
+                Text("گروه‌های پیدا شده",Modifier.padding(start=16.dp,top=6.dp),fontWeight=FontWeight.Bold,color=Purple)
+                publicGroups.forEach{group->
+                    Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),shape=RoundedCornerShape(14.dp)){
+                        Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                            Text("👥 ${group.title}",modifier=Modifier.weight(1f),fontWeight=FontWeight.Medium)
+                            TextButton(onClick={onJoinGroup(group)},enabled=!busy){Text("عضویت")}
                         }
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                OutlinedTextField(username,{username=it},Modifier.weight(1f),label={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true)
+                Spacer(Modifier.width(8.dp))
+                Button(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Text("گفتگو")}
+            }
+            if(foldersEnabled){
+                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    listOf("همه","خصوصی","گروه‌ها").forEach{folder->
+                        TextButton(onClick={selectedFolder=folder}){
+                            Text(folder,color=if(selectedFolder==folder)Purple else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+            }
+            if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
+            else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color.Gray)
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
+                items(visibleChats){chat->
+                    Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(chat)},
+                        colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
+                        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+                            Text(if(chat.type=="group")"👥" else "💬",fontSize=22.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Column{
+                                Text(chat.title,fontWeight=FontWeight.Bold)
+                                Text(if(chat.type=="group")"گروه" else "گفتگوی خصوصی",color=Color.Gray,fontSize=12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            StatusLine(status)
+            TextButton(onClick=onLogout,modifier=Modifier.align(Alignment.End)){Text("خروج از حساب")}
         }
-        StatusLine(status)
-        TextButton(onClick=onLogout,modifier=Modifier.align(Alignment.End)){Text("خروج از حساب")}
+        FloatingActionButton(onClick={showCreateGroup=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),containerColor=Purple,contentColor=Color.White){
+            Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
+        }
+    }
+    if(showCreateGroup){
+        AlertDialog(
+            onDismissRequest={showCreateGroup=false},
+            title={Text("ساخت گروه جدید")},
+            text={OutlinedTextField(value=title,onValueChange={title=it},label={Text("نام گروه")},singleLine=true,modifier=Modifier.fillMaxWidth())},
+            confirmButton={TextButton(onClick={val value=title.trim();if(value.isNotEmpty()&&!busy){onCreate(value);title="";showCreateGroup=false}},enabled=title.isNotBlank()&&!busy){Text("ساخت گروه")}},
+            dismissButton={TextButton(onClick={showCreateGroup=false}){Text("لغو")}}
+        )
     }
 }
 
@@ -1270,7 +1279,7 @@ private fun IopoSideDrawer(
     visible:Boolean,displayName:String,email:String,avatar:String,chatCount:Int,
     onDismiss:()->Unit,onProfile:()->Unit,onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onGroups:()->Unit
 ){
-    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd){
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterStart){
         if(visible){
             Box(
                 Modifier.fillMaxSize()
@@ -1280,18 +1289,18 @@ private fun IopoSideDrawer(
         }
         AnimatedVisibility(
             visible=visible,
-            enter=slideInHorizontally(initialOffsetX={it})+fadeIn(),
-            exit=slideOutHorizontally(targetOffsetX={it})+fadeOut()
+            enter=slideInHorizontally(initialOffsetX={-it})+fadeIn(),
+            exit=slideOutHorizontally(targetOffsetX={-it})+fadeOut()
         ){
             Surface(
-                modifier=Modifier.fillMaxHeight().fillMaxWidth(.88f).widthIn(max=360.dp),
-                shape=RoundedCornerShape(topStart=28.dp,bottomStart=28.dp),
+                modifier=Modifier.fillMaxHeight().fillMaxWidth(.83f).widthIn(max=380.dp),
+                shape=RoundedCornerShape(topEnd=0.dp,bottomEnd=0.dp),
                 color=MaterialTheme.colorScheme.surface,
                 shadowElevation=20.dp
             ){
                 Column(Modifier.fillMaxSize()){
                     Column(
-                        Modifier.fillMaxWidth().background(Purple).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
+                        Modifier.fillMaxWidth().background(Color(0xFFFF9E1B)).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
                     ){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             Box(
