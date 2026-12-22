@@ -348,7 +348,7 @@ class SupabaseApi {
         val p=JSONArray(call("GET","/rest/v1/private_profiles?select=phone_visibility,phone_public&user_id=$uid&limit=1",s.accessToken))
         return IopoSettings(fresh.optBoolean("dark_mode",false),fresh.optBoolean("allow_calls",true),
             fresh.optBoolean("notify_messages",true),fresh.optBoolean("notify_calls",true),
-            p.optJSONObject(0)?.optString("phone_visibility")=="chat_members",
+            p.optJSONObject(0)?.optString("phone_visibility")=="contacts",
             fresh.optBoolean("battery_saver",false),fresh.optBoolean("chat_folders_enabled",true),
             fresh.optBoolean("auto_download",false),fresh.optString("chat_wallpaper","purple"))
     }
