@@ -395,6 +395,18 @@ class SupabaseApi {
         return publicUrl
     }
 
+    fun uploadGroupAvatar(s:IopoSession,chatId:String,fileName:String,mimeType:String,bytes:ByteArray):String{
+        require(bytes.isNotEmpty() && bytes.size<=5*1024*1024){"عکس گروه باید حداکثر ۵ مگابایت باشد."}
+        require(mimeType in listOf("image/jpeg","image/png","image/webp")){"فقط JPG، PNG یا WebP مجاز است."}
+        val ext=when(mimeType){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
+        val path="${s.userId}/groups/$chatId/${java.util.UUID.randomUUID()}.$ext"
+        storageRequest("POST","object/iopo-avatars/${encodedPath(path)}",s,bytes,mimeType)
+        val publicUrl="$base/storage/v1/object/public/iopo-avatars/$path"
+        val id=URLEncoder.encode("eq.$chatId","UTF-8")
+        call("PATCH","/rest/v1/chats?id=$id",s.accessToken,JSONObject().put("avatar_url",publicUrl),"return=minimal")
+        return publicUrl
+    }
+
     fun addGroupMember(s:IopoSession,chatId:String,username:String){
         val user=URLEncoder.encode("eq.${username.trim().lowercase()}","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/profiles?select=id&username=$user&limit=1",s.accessToken))
