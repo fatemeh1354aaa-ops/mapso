@@ -60,6 +60,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -235,7 +237,7 @@ class MainActivity:ComponentActivity(){
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::openLocationMessage,replyTarget,
-                            ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,
+                            ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,::cancelVoiceRecording,
                             reactionSummaries,::scheduleCurrentMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite)
@@ -598,6 +600,18 @@ class MainActivity:ComponentActivity(){
             voiceRecording=false
             status=e.message?:"شروع ضبط صدا ناموفق بود."
         }
+    }
+
+    private fun cancelVoiceRecording(){
+        val recorder=voiceRecorder
+        val file=voiceFile
+        try{recorder?.stop()}catch(_:Exception){}
+        try{recorder?.release()}catch(_:Exception){}
+        voiceRecorder=null
+        voiceFile=null
+        voiceRecording=false
+        file?.delete()
+        status="ضبط پیام صوتی لغو شد."
     }
 
     private fun finishVoiceRecording(){
@@ -1757,7 +1771,7 @@ private fun ChatView(
     onBack:()->Unit,onSend:(String,Boolean)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri,String)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
-    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,
+    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,onCancelRecording:()->Unit,
     reactionSummaries:Map<String,String>,onSchedule:(String,String,Boolean)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
     peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit,
@@ -1789,6 +1803,9 @@ private fun ChatView(
     val visibleItems=if(searchQuery.trim().isEmpty())items else items.filter{it.body.contains(searchQuery.trim(),true)}
     var pendingAttachment by remember{mutableStateOf<Uri?>(null)}
     var attachmentCaption by remember{mutableStateOf("")}
+    var voiceLocked by remember{mutableStateOf(false)}
+    var voiceDragX by remember{mutableFloatStateOf(0f)}
+    var voiceDragY by remember{mutableFloatStateOf(0f)}
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
     val musicPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
@@ -1927,13 +1944,47 @@ private fun ChatView(
             if(pendingAttachment!=null){
                 Surface(Modifier.fillMaxWidth().padding(bottom=6.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant){
                     Column(Modifier.padding(10.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically){Text("پیوست آماده ارسال",Modifier.weight(1f),fontWeight=FontWeight.SemiBold);IconButton(onClick={pendingAttachment=null;attachmentCaption=""}){Icon(Icons.Default.Close,"حذف")}}
-                        OutlinedTextField(value=attachmentCaption,onValueChange={attachmentCaption=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("توضیح فایل (اختیاری)")},maxLines=3)
-                        TextButton(onClick={pendingAttachment?.let{onUpload(it,attachmentCaption)};pendingAttachment=null;attachmentCaption=""},enabled=!busy){Text("ارسال فایل")}
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Text("پیش‌نمایش پیوست",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+                            IconButton(onClick={pendingAttachment=null;attachmentCaption=""}){Icon(Icons.Default.Close,"حذف")}
+                        }
+                        val previewMime=chatContext.contentResolver.getType(pendingAttachment!!)
+                        if(previewMime?.startsWith("image/")==true){
+                            AsyncImage(model=pendingAttachment,contentDescription="پیش‌نمایش تصویر",modifier=Modifier.fillMaxWidth().heightIn(max=230.dp).clip(RoundedCornerShape(12.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                        }else{
+                            Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                                Text(if(previewMime?.startsWith("video/")==true)"🎬 ویدیو آماده ارسال" else "📎 فایل آماده ارسال",fontSize=14.sp)
+                            }
+                        }
+                        OutlinedTextField(value=attachmentCaption,onValueChange={attachmentCaption=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("افزودن توضیح...")},maxLines=3)
+                        TextButton(onClick={pendingAttachment?.let{onUpload(it,attachmentCaption)};pendingAttachment=null;attachmentCaption=""},enabled=!busy){Text("ارسال")}
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            if(isRecording){
+                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(if(voiceLocked)"ضبط قفل شده؛ برای ارسال لمس کن" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط؛ برای قفل به بالا بکش",Modifier.weight(1f),color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else Purple,fontSize=12.sp)
+                    TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو")}
+                    if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال")}
+                }
+            }
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Box{
+                    IconButton(onClick={attachmentMenu=true},enabled=!busy,modifier=Modifier.size(46.dp)){
+                        Text("📎",fontSize=23.sp,color=Purple)
+                    }
+                    DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
+                        DropdownMenuItem(text={Text("🖼 عکس")},onClick={attachmentMenu=false;imagePicker.launch(arrayOf("image/*"))})
+                        DropdownMenuItem(text={Text("🎬 ویدیو")},onClick={attachmentMenu=false;videoPicker.launch(arrayOf("video/*"))})
+                        DropdownMenuItem(text={Text("🎵 موسیقی")},onClick={attachmentMenu=false;musicPicker.launch(arrayOf("audio/*"))})
+                        DropdownMenuItem(text={Text("📁 فایل")},onClick={attachmentMenu=false;filePicker.launch(arrayOf("*/*"))})
+                        DropdownMenuItem(text={Text("📍 موقعیت")},onClick={attachmentMenu=false;onShareLocation()})
+                        DropdownMenuItem(text={Text("🎤 تبدیل گفتار به متن")},onClick={
+                            attachmentMenu=false;speechStatus=""
+                            if(ContextCompat.checkSelfPermission(chatContext,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)
+                        })
+                    }
+                }
                 OutlinedTextField(
                     value=draft,onValueChange={draft=it},
                     modifier=Modifier.weight(1f).defaultMinSize(minHeight=48.dp),
@@ -1942,23 +1993,36 @@ private fun ChatView(
                     shape=RoundedCornerShape(26.dp),
                     colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color(0xFFF1F3F5),focusedContainerColor=Color(0xFFF1F3F5))
                 )
-                IconButton(onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else onToggleRecording()},enabled=!busy,modifier=Modifier.size(50.dp)){
-                    Icon(if(draft.isNotBlank()) Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال" else "ضبط ویس",tint=Purple)
-                }
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
-                Box{
-                    TextButton(onClick={attachmentMenu=true},enabled=!busy){Text("📎 فایل")}
-                    DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
-                        DropdownMenuItem(text={Text("🖼 عکس")},onClick={attachmentMenu=false;imagePicker.launch(arrayOf("image/*"))})
-                        DropdownMenuItem(text={Text("🎬 ویدیو")},onClick={attachmentMenu=false;videoPicker.launch(arrayOf("video/*"))})
-                        DropdownMenuItem(text={Text("🎵 موسیقی")},onClick={attachmentMenu=false;musicPicker.launch(arrayOf("audio/*"))})
-                        DropdownMenuItem(text={Text("📁 فایل")},onClick={attachmentMenu=false;filePicker.launch(arrayOf("*/*"))})
+                IconButton(
+                    onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else if(voiceLocked){onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}},
+                    enabled=!busy,
+                    modifier=Modifier.size(50.dp).pointerInput(draft,isRecording,voiceLocked,busy){
+                        detectDragGesturesAfterLongPress(
+                            onDragStart={
+                                if(!busy&&draft.isBlank()&&!isRecording){voiceLocked=false;voiceDragX=0f;voiceDragY=0f;onToggleRecording()}
+                            },
+                            onDragEnd={
+                                if(isRecording&&!voiceLocked){
+                                    if(voiceDragX < -90f)onCancelRecording()
+                                    else if(voiceDragX > 90f)onToggleRecording()
+                                    else onToggleRecording()
+                                }
+                                voiceDragX=0f;voiceDragY=0f
+                            },
+                            onDragCancel={
+                                if(isRecording&&!voiceLocked)onCancelRecording()
+                                voiceDragX=0f;voiceDragY=0f
+                            },
+                            onDrag={change,amount->
+                                change.consume()
+                                voiceDragX+=amount.x;voiceDragY+=amount.y
+                                if(voiceDragY < -85f)voiceLocked=true
+                            }
+                        )
                     }
+                ){
+                    Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=if(voiceLocked)Color(0xFF20A56B) else Purple)
                 }
-                TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹ ضبط" else "🎙 ویس")}
-                TextButton(onClick={speechStatus="";if(ContextCompat.checkSelfPermission(chatContext,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)},enabled=!busy&&!isRecording){Text("🎤 وویس به متن")}
-                TextButton(onClick=onShareLocation,enabled=!busy){Text("📍 موقعیت")}
             }
             if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=Purple)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
