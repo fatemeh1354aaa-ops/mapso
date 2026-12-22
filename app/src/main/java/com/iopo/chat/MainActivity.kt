@@ -1931,7 +1931,7 @@ private fun ChatView(
                 TextButton(onClick={searchQuery=""}){Text("بستن",color=TelegramBlue)}
             }else{
                 Box(Modifier.size(40.dp).clip(CircleShape).background(TelegramBlue.copy(alpha=.10f)),contentAlignment=Alignment.Center){
-                    Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=Color.White,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
+                    Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=TelegramBlue,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
                 }
                 Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f).clickable(enabled=chat.type=="group"){groupInfoVisible=true;groupBioDraft=chat.description;onLoadGroupMembers()}){
@@ -2131,14 +2131,15 @@ private fun ChatView(
                         )
                     }
                 ){
-                    Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=if(voiceLocked)Color(0xFF20A56B) else TelegramBlue)
+                    Surface(shape=CircleShape,color=if(voiceLocked)Color(0xFF20A56B) else TelegramBlue,modifier=Modifier.size(46.dp)){
+    Box(contentAlignment=Alignment.Center){
+        Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=Color.White)
+    }
+}
                 }
             }
             if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=TelegramBlue)
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
-                Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=silentSend,onCheckedChange={silentSend=it});Text("ارسال بی‌صدا",fontSize=12.sp)}
-                TextButton(onClick={scheduleDialog=true},enabled=draft.isNotBlank()&&!busy){Text("🕒 زمان‌بندی")}
-            }
+
         }
     }
     if(groupInfoVisible && chat.type=="group"){
