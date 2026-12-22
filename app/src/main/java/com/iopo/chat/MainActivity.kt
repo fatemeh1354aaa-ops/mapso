@@ -1966,6 +1966,7 @@ private fun ChatView(
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=6.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             items(visibleItems,key={it.id}){item->
+                var menuExpanded by remember(item.id){mutableStateOf(false)}
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Surface(
                         color=when(wallpaper){
@@ -1992,7 +1993,7 @@ private fun ChatView(
                                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={onOpenAttachment(item)}){Text(if(item.type=="audio")"پخش ویس" else "بازکردن")};TextButton(onClick={onDownloadAttachment(item)}){Text("دانلود")}}
                                 }
                                 else -> {
-                                    Text(item.body,modifier=Modifier.combinedClickable(onClick={},onLongClick={expandedText=item}),fontSize=15.sp,lineHeight=20.sp)
+                                    Text(item.body,modifier=Modifier.combinedClickable(onClick={},onLongClick={menuExpanded=true}),fontSize=15.sp,lineHeight=20.sp)
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
@@ -2000,7 +2001,6 @@ private fun ChatView(
                             if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)TelegramBlue else Color.Gray,modifier=Modifier.align(Alignment.End))
                         }
                     }
-                    var menuExpanded by remember(item.id){mutableStateOf(false)}
                     Box(Modifier.size(1.dp)){
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
                             if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("ترجمه")},onClick={menuExpanded=false;translatingItem=item;translationError="";translatedText=""})
