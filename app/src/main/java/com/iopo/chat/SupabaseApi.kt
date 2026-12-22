@@ -7,7 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-data class IopoShowcasePost(val id:String,val userId:String,val username:String,val displayName:String,val avatarUrl:String?,val type:String,val body:String,val mediaPath:String?,val createdAt:String,val likeCount:Int,val commentCount:Int,val liked:Boolean)
+data class IopoShowcasePost(val id:String,val userId:String,val username:String,val displayName:String,val avatarUrl:String?,val type:String,val body:String,val mediaPath:String?,val mediaUrl:String?,val createdAt:String,val likeCount:Int,val commentCount:Int,val liked:Boolean)
 data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String)
 \ndata class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
@@ -577,7 +577,7 @@ class SupabaseApi {
             val comments=JSONArray(call("GET","/rest/v1/showcase_comments?select=id&item_id=$encId",s.accessToken))
             IopoShowcasePost(id,uid,profile?.optString("username").orEmpty().ifBlank{"کاربر"},profile?.optString("display_name").orEmpty().ifBlank{"کاربر"},
                 profile?.optString("avatar_url")?.takeIf{it.isNotBlank()&&it!="null"},x.optString("item_type"),x.optString("body"),
-                x.optString("media_path").takeIf{it.isNotBlank()&&it!="null"},x.optString("created_at"),likes.length(),comments.length(),
+                x.optString("media_path").takeIf{it.isNotBlank()&&it!="null"},x.optString("media_path").takeIf{it.isNotBlank()&&it!="null"}?.let{signedShowcaseMediaUrl(s,it)},x.optString("created_at"),likes.length(),comments.length(),
                 (0 until likes.length()).any{likes.getJSONObject(it).optString("user_id")==s.userId})
         }
     }
