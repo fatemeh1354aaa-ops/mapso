@@ -7,7 +7,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
+data class IopoShowcasePost(val id:String,val userId:String,val username:String,val displayName:String,val avatarUrl:String?,val type:String,val body:String,val mediaPath:String?,val createdAt:String,val likeCount:Int,val commentCount:Int,val liked:Boolean)
+data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String)
+\ndata class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
 data class IopoChatFolder(val id:String,val name:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
@@ -544,16 +546,57 @@ class SupabaseApi {
             JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body.trim()).put("send_at",sendAt).put("silent",silent),"return=minimal")
     }
 
-    fun publishShowcase(s:IopoSession,type:String,body:String){
+    fun publishShowcase(s:IopoSession,type:String,body:String,mediaPath:String?=null){
         require(type=="story"||type=="post")
         val row=JSONObject().put("user_id",s.userId).put("item_type",type).put("body",body.trim())
+        if(mediaPath!=null)row.put("media_path",mediaPath)
         if(type=="story")row.put("expires_at",java.time.Instant.now().plusSeconds(24*60*60).toString())
         call("POST","/rest/v1/showcase_items",s.accessToken,row,"return=minimal")
     }
-
-    fun showcase(s:IopoSession):List<String>{
-        val rows=JSONArray(call("GET","/rest/v1/showcase_items?select=item_type,body,created_at&order=created_at.desc&limit=100",s.accessToken))
-        return (0 until rows.length()).map{val x=rows.getJSONObject(it);"${x.optString("item_type")}: ${x.optString("body")}"}
+    fun uploadShowcaseMedia(s:IopoSession,fileName:String,mime:String,bytes:ByteArray):String{
+        require(mime.startsWith("image/")){"فقط تصویر قابل انتشار است."}
+        require(bytes.isNotEmpty()&&bytes.size<=15*1024*1024){"حجم تصویر باید حداکثر ۱۵ مگابایت باشد."}
+        val ext=when(mime){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
+        val path="\${s.userId}/\${java.util.UUID.randomUUID()}.$ext"
+        storageRequest("POST","object/showcase-media/\${encodedPath(path)}",s,bytes,mime)
+        return path
     }
-
+    fun signedShowcaseMediaUrl(s:IopoSession,path:String):String{
+        val result=JSONObject(storageRequest("POST","object/sign/showcase-media/\${encodedPath(path)}",s,JSONObject().put("expiresIn",3600).toString().toByteArray(Charsets.UTF_8),"application/json"))
+        val signed=result.optString("signedURL")
+        return if(signed.startsWith("http"))signed else base+if(signed.startsWith("/"))"/storage/v1$signed" else "/storage/v1/$signed"
+    }
+    fun showcase(s:IopoSession):List<IopoShowcasePost>{
+        val rows=JSONArray(call("GET","/rest/v1/showcase_items?select=id,user_id,item_type,body,media_path,created_at&order=created_at.desc&limit=100",s.accessToken))
+        return (0 until rows.length()).map{idx->
+            val x=rows.getJSONObject(idx);val uid=x.getString("user_id");val id=x.getString("id")
+            val encUid=URLEncoder.encode("eq.$uid","UTF-8")
+            val profile=JSONArray(call("GET","/rest/v1/profiles?select=username,display_name,avatar_url&id=$encUid&limit=1",s.accessToken)).optJSONObject(0)
+            val encId=URLEncoder.encode("eq.$id","UTF-8")
+            val likes=JSONArray(call("GET","/rest/v1/showcase_likes?select=user_id&item_id=$encId",s.accessToken))
+            val comments=JSONArray(call("GET","/rest/v1/showcase_comments?select=id&item_id=$encId",s.accessToken))
+            IopoShowcasePost(id,uid,profile?.optString("username").orEmpty().ifBlank{"کاربر"},profile?.optString("display_name").orEmpty().ifBlank{"کاربر"},
+                profile?.optString("avatar_url")?.takeIf{it.isNotBlank()&&it!="null"},x.optString("item_type"),x.optString("body"),
+                x.optString("media_path").takeIf{it.isNotBlank()&&it!="null"},x.optString("created_at"),likes.length(),comments.length(),
+                (0 until likes.length()).any{likes.getJSONObject(it).optString("user_id")==s.userId})
+        }
+    }
+    fun toggleShowcaseLike(s:IopoSession,itemId:String,liked:Boolean){
+        val id=URLEncoder.encode("eq.$itemId","UTF-8");val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        if(liked)call("DELETE","/rest/v1/showcase_likes?item_id=$id&user_id=$uid",s.accessToken)
+        else call("POST","/rest/v1/showcase_likes",s.accessToken,JSONObject().put("item_id",itemId).put("user_id",s.userId),"return=minimal")
+    }
+    fun showcaseComments(s:IopoSession,itemId:String):List<IopoShowcaseComment>{
+        val id=URLEncoder.encode("eq.$itemId","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/showcase_comments?select=id,user_id,body,created_at&item_id=$id&order=created_at.asc",s.accessToken))
+        return (0 until rows.length()).map{i->
+            val x=rows.getJSONObject(i);val uid=URLEncoder.encode("eq.\${x.getString("user_id")}","UTF-8")
+            val p=JSONArray(call("GET","/rest/v1/profiles?select=username,display_name&id=$uid&limit=1",s.accessToken)).optJSONObject(0)
+            IopoShowcaseComment(x.getString("id"),p?.optString("username").orEmpty().ifBlank{"کاربر"},p?.optString("display_name").orEmpty().ifBlank{"کاربر"},x.optString("body"),x.optString("created_at"))
+        }
+    }
+    fun addShowcaseComment(s:IopoSession,itemId:String,body:String){
+        require(body.isNotBlank()&&body.length<=2000)
+        call("POST","/rest/v1/showcase_comments",s.accessToken,JSONObject().put("item_id",itemId).put("user_id",s.userId).put("body",body.trim()),"return=minimal")
+    }
 }
