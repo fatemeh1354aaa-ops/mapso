@@ -220,7 +220,7 @@ class SupabaseApi {
         }finally{conn.disconnect()}
     }
 
-    fun sendAttachment(s:IopoSession,chatId:String,fileName:String,mimeType:String,bytes:ByteArray){
+    fun sendAttachment(s:IopoSession,chatId:String,fileName:String,mimeType:String,bytes:ByteArray,caption:String=""){
         require(bytes.isNotEmpty()){"فایل خالی است."}
         require(bytes.size<=20*1024*1024){"حداکثر حجم فایل ۲۰ مگابایت است."}
         val safeName=fileName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(90).ifBlank{"file"}
@@ -234,7 +234,7 @@ class SupabaseApi {
                 else->"file"
             }
             val row=JSONArray(call("POST","/rest/v1/messages?select=id",s.accessToken,
-                JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",fileName)
+                JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",caption.trim().ifBlank{fileName})
                     .put("message_type",type),"return=representation")).getJSONObject(0)
             call("POST","/rest/v1/attachments",s.accessToken,
                 JSONObject().put("message_id",row.getString("id")).put("uploaded_by",s.userId)
