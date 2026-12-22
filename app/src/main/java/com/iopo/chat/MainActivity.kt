@@ -2731,6 +2731,7 @@ private fun ChatView(
         )
     }
 }
+}
 
 @Composable
 private fun SettingsView(
@@ -3218,5 +3219,4 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
         }
     }
 
-}
 }
