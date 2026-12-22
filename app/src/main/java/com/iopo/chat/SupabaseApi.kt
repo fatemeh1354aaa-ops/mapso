@@ -9,7 +9,8 @@ import java.net.URLEncoder
 
 data class IopoShowcasePost(val id:String,val userId:String,val username:String,val displayName:String,val avatarUrl:String?,val type:String,val body:String,val mediaPath:String?,val mediaUrl:String?,val createdAt:String,val likeCount:Int,val commentCount:Int,val liked:Boolean,val saved:Boolean)
 data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String,val replyToId:String?)
-\ndata class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
+
+data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
 data class IopoChatFolder(val id:String,val name:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
