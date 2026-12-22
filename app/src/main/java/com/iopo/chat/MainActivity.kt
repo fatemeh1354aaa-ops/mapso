@@ -2896,6 +2896,7 @@ private fun MediaPreviewDialog(url:String,mime:String,title:String,onDismiss:()-
         var duration by remember(url){mutableIntStateOf(0)}
         var position by remember(url){mutableIntStateOf(0)}
         var failed by remember(url){mutableStateOf(false)}
+        var speed by remember(url){mutableFloatStateOf(1f)}
         DisposableEffect(url){
             try{
                 player.setDataSource(url)
@@ -2915,20 +2916,43 @@ private fun MediaPreviewDialog(url:String,mime:String,title:String,onDismiss:()-
         AlertDialog(
             onDismissRequest=onDismiss,
             title={Text(title.ifBlank{"پیام صوتی"},fontWeight=FontWeight.Bold,color=Purple)},
-            text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-                Text(if(failed)"پخش این فایل ممکن نشد." else if(!ready)"در حال آماده‌سازی صدا…" else "پخش پیام صوتی",color=Purple)
-                LinearProgressIndicator(progress={if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f) else 0f},modifier=Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)),color=Purple,trackColor=PurpleLight)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                    Text(String.format(java.util.Locale.US,"%02d:%02d",position/60000,(position/1000)%60),fontSize=13.sp)
-                    Text(String.format(java.util.Locale.US,"%02d:%02d",duration/60000,(duration/1000)%60),fontSize=13.sp,color=Color.Gray)
-                }
-                Button(onClick={
-                    if(ready){
-                        if(playing){player.pause();playing=false}
-                        else{if(position>=duration&&duration>0)player.seekTo(0);player.start();playing=true}
+            text={Column(
+                Modifier.fillMaxWidth().padding(vertical=4.dp),
+                verticalArrangement=Arrangement.spacedBy(13.dp),
+                horizontalAlignment=Alignment.CenterHorizontally
+            ){
+                Text(if(failed)"پخش این فایل ممکن نشد." else if(!ready)"در حال آماده‌سازی صدا…" else "پیام صوتی",color=Color(0xFF657786),fontSize=13.sp)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Surface(
+                        modifier=Modifier.size(54.dp).clickable(enabled=ready&&!failed){
+                            if(playing){player.pause();playing=false}
+                            else{if(position>=duration&&duration>0)player.seekTo(0);player.start();playing=true}
+                        },
+                        shape=CircleShape,color=TelegramBlue
+                    ){
+                        Box(contentAlignment=Alignment.Center){
+                            Text(if(playing)"Ⅱ" else "▶",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                        }
                     }
-                },enabled=ready&&!failed,modifier=Modifier.fillMaxWidth()){
-                    Text(if(playing)"توقف موقت" else "پخش")
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                            Text(String.format(java.util.Locale.US,"%02d:%02d",position/60000,(position/1000)%60),fontSize=12.sp,color=Color(0xFF657786))
+                            Text(String.format(java.util.Locale.US,"%02d:%02d",duration/60000,(duration/1000)%60),fontSize=12.sp,color=Color(0xFF657786))
+                        }
+                        LinearProgressIndicator(
+                            progress={if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f) else 0f},
+                            modifier=Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
+                            color=TelegramBlue,trackColor=Color(0xFFDCE5EC)
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
+                    TextButton(onClick={
+                        speed=when(speed){1f->1.5f;1.5f->2f;else->1f}
+                        if(Build.VERSION.SDK_INT>=23)runCatching{player.playbackParams=player.playbackParams.setSpeed(speed)}
+                    },enabled=ready&&!failed){
+                        Text("${speed}x",color=TelegramBlue,fontWeight=FontWeight.SemiBold)
+                    }
                 }
             }},
             confirmButton={TextButton(onClick=onDismiss){Text("بستن")}}
