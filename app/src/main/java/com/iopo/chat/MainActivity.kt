@@ -2833,7 +2833,9 @@ private fun CallView(
     manager:WebRtcCallManager,video:Boolean,status:String,micEnabled:Boolean,cameraEnabled:Boolean,speakerEnabled:Boolean,
     onToggleMic:()->Unit,onToggleCamera:()->Unit,onToggleSpeaker:()->Unit,onEnd:()->Unit
 ){
-    Column(Modifier.fillMaxSize().background(Color(0xFF17131F))){
+    val panel=Color(0xFF17212B)
+    val muted=Color(0xFF8A9AA8)
+    Column(Modifier.fillMaxSize().background(if(video)Color.Black else panel)){
         Box(Modifier.weight(1f).fillMaxWidth()){
             if(video){
                 AndroidView(
@@ -2856,32 +2858,83 @@ private fun CallView(
                             manager.attachLocalRenderer(this)
                         }
                     },
-                    modifier=Modifier.align(Alignment.TopEnd).padding(12.dp).size(width=112.dp,height=158.dp),
+                    modifier=Modifier.align(Alignment.TopEnd).padding(14.dp).size(width=104.dp,height=148.dp).clip(RoundedCornerShape(16.dp)),
                     onRelease={it.release()}
                 )
+                Surface(
+                    modifier=Modifier.align(Alignment.TopStart).padding(14.dp),
+                    color=Color.Black.copy(alpha=.42f),shape=RoundedCornerShape(18.dp)
+                ){
+                    Row(Modifier.padding(horizontal=13.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Box(Modifier.size(7.dp).background(Color(0xFF4CAF50),CircleShape))
+                        Text(status, color=Color.White,fontSize=12.sp,maxLines=2)
+                    }
+                }
             }else{
-                Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
-                    Text("vlachat",color=Color.White,fontSize=34.sp,fontWeight=FontWeight.Bold)
-                    Text("تماس صوتی",color=Color.White.copy(alpha=.8f),fontSize=18.sp)
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal=28.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.Center
+                ){
+                    Surface(
+                        modifier=Modifier.size(124.dp),
+                        shape=CircleShape,
+                        color=Color(0xFF2B5278)
+                    ){
+                        Box(contentAlignment=Alignment.Center){
+                            Text("v",color=Color.White,fontSize=66.sp,fontWeight=FontWeight.Light)
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text("تماس صوتی",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.SemiBold)
+                    Spacer(Modifier.height(9.dp))
+                    Text(status,color=muted,fontSize=14.sp,textAlign=TextAlign.Center)
                 }
             }
-            Text(status,color=Color.White,modifier=Modifier.align(Alignment.BottomCenter).padding(18.dp))
-        }
-        Row(Modifier.fillMaxWidth().background(Color(0xFF241D30)).padding(18.dp),
-            horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-            Button(onClick=onToggleMic,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){
-                Text(if(micEnabled)"قطع میکروفون" else "روشن‌کردن میکروفون")
-            }
-            Button(onClick=onToggleSpeaker,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){Text(if(speakerEnabled)"بلندگو روشن" else "بلندگو خاموش")}
             if(video){
-                Button(onClick=onToggleCamera,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){
-                    Text(if(cameraEnabled)"خاموش‌کردن دوربین" else "روشن‌کردن دوربین")
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color.Black.copy(alpha=.42f))
+                        .padding(horizontal=12.dp,vertical=9.dp),
+                    horizontalArrangement=Arrangement.SpaceEvenly,
+                    verticalAlignment=Alignment.CenterVertically
+                ){
+                    CallControl(if(micEnabled)"🎙" else "🔇",if(micEnabled)"میکروفون" else "بی‌صدا",onToggleMic)
+                    CallControl(if(speakerEnabled)"🔊" else "🔈","بلندگو",onToggleSpeaker)
+                    CallControl(if(cameraEnabled)"▣" else "⊘","دوربین",onToggleCamera)
+                    CallControl("✕","پایان",onEnd,Color(0xFFE53935))
                 }
             }
-            Button(onClick=onEnd,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828))){
-                Text("پایان تماس")
+        }
+        if(!video){
+            Column(
+                Modifier.fillMaxWidth().background(panel).padding(start=20.dp,end=20.dp,top=18.dp,bottom=28.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(18.dp)
+            ){
+                Text("vlachat",color=Color.White.copy(alpha=.55f),fontSize=12.sp)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
+                    CallControl(if(micEnabled)"🎙" else "🔇",if(micEnabled)"میکروفون" else "بی‌صدا",onToggleMic)
+                    CallControl(if(speakerEnabled)"🔊" else "🔈","بلندگو",onToggleSpeaker)
+                    CallControl("✕","پایان",onEnd,Color(0xFFE53935))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun CallControl(symbol:String,label:String,onClick:()->Unit,color:Color=Color(0xFF263746)){
+    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Surface(
+            modifier=Modifier.size(58.dp).clickable(onClick=onClick),
+            shape=CircleShape,color=color
+        ){
+            Box(contentAlignment=Alignment.Center){
+                Text(symbol,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Medium)
+            }
+        }
+        Text(label,color=Color.White.copy(alpha=.88f),fontSize=11.sp,maxLines=1)
     }
 }
 
