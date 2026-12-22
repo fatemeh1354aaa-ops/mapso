@@ -667,9 +667,9 @@ class MainActivity:ComponentActivity(){
     }
     private fun toggleShowcaseLike(post:IopoShowcasePost){val s=session?:return;worker.execute{try{api.toggleShowcaseLike(s,post.id,post.liked);val rows=api.showcase(s);runOnUiThread{showcaseItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"ثبت پسند ناموفق بود"}}}}
     private fun toggleShowcaseSaved(post:IopoShowcasePost){val s=session?:return;worker.execute{try{api.toggleShowcaseSaved(s,post.id,post.saved);val rows=api.showcase(s);runOnUiThread{showcaseItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"ذخیره پست ناموفق بود"}}}}
-    private fun deleteShowcasePost(post:IopoShowcasePost){val s=session?:return;worker.execute{try{api.deleteShowcaseItem(s,post.id);val rows=api.showcase();runOnUiThread{showcaseItems=rows;status="پست حذف شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"حذف پست ناموفق بود"}}}}
+    private fun deleteShowcasePost(post:IopoShowcasePost){val s=session?:return;worker.execute{try{api.deleteShowcaseItem(s,post.id);val rows=api.showcase(s);runOnUiThread{showcaseItems=rows;status="پست حذف شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"حذف پست ناموفق بود"}}}}
     private fun openShowcaseComments(post:IopoShowcasePost){val s=session?:return;selectedShowcasePost=post.id;worker.execute{try{val rows=api.showcaseComments(s,post.id);runOnUiThread{showcaseComments=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت دیدگاه‌ها ناموفق بود"}}}}
-    private fun addShowcaseComment(body:String,replyToId:String?){val s=session?:return;val id=selectedShowcasePost?:return;worker.execute{try{api.addShowcaseComment(s,id,body,replyToId);val cs=api.showcaseComments(s,id);val ps=api.showcase();runOnUiThread{showcaseComments=cs;showcaseItems=ps;status="دیدگاه ثبت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"ثبت دیدگاه ناموفق بود"}}}}
+    private fun addShowcaseComment(body:String,replyToId:String?){val s=session?:return;val id=selectedShowcasePost?:return;worker.execute{try{api.addShowcaseComment(s,id,body,replyToId);val cs=api.showcaseComments(s,id);val ps=api.showcase(s);runOnUiThread{showcaseComments=cs;showcaseItems=ps;status="دیدگاه ثبت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"ثبت دیدگاه ناموفق بود"}}}}
 
 
     private fun scheduleCurrentMessage(body:String,sendAt:String,silent:Boolean){
