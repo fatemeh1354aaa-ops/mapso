@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
@@ -1468,7 +1469,7 @@ private fun ChatsView(
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
                 OutlinedTextField(username,{username=it},Modifier.weight(1f),placeholder={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true,shape=RoundedCornerShape(22.dp))
-                IconButton(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Icon(Icons.AutoMirrored.Filled.Send,"شروع گفتگو",tint=Purple)}
+                IconButton(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Icon(Icons.Filled.Send,"شروع گفتگو",tint=Purple)}
             }
             if(foldersEnabled){
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -1929,7 +1930,7 @@ private fun ChatView(
                     colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color(0xFFF1F3F5),focusedContainerColor=Color(0xFFF1F3F5))
                 )
                 IconButton(onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else onToggleRecording()},enabled=!busy,modifier=Modifier.size(50.dp)){
-                    Icon(if(draft.isNotBlank()) Icons.AutoMirrored.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال" else "ضبط ویس",tint=Purple)
+                    Icon(if(draft.isNotBlank()) Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال" else "ضبط ویس",tint=Purple)
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
