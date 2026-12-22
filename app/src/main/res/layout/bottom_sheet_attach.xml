@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GridLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_glass_nav"
+    android:columnCount="3"
+    android:padding="20dp">
+    <Button android:id="@+id/btnAttachGallery" android:layout_width="0dp" android:layout_columnWeight="1" android:text="گالری" android:textColor="#FFFFFF" android:background="@android:color/transparent" />
+    <Button android:id="@+id/btnAttachCamera" android:layout_width="0dp" android:layout_columnWeight="1" android:text="دوربین" android:textColor="#FFFFFF" android:background="@android:color/transparent" />
+    <Button android:id="@+id/btnAttachFile" android:layout_width="0dp" android:layout_columnWeight="1" android:text="فایل" android:textColor="#FFFFFF" android:background="@android:color/transparent" />
+    <Button android:id="@+id/btnAttachMusic" android:layout_width="0dp" android:layout_columnWeight="1" android:text="موسیقی" android:textColor="#FFFFFF" android:background="@android:color/transparent" />
+    <Button android:id="@+id/btnAttachLocation" android:layout_width="0dp" android:layout_columnWeight="1" android:text="موقعیت مکانی" android:textColor="#FFFFFF" android:background="@android:color/transparent" />
+    <Button android:id="@+id/btnAttachContact" android:layout_width="0dp" android:layout_columnWeight="1" android:text="مخاطب" android:textColor="#FFFFFF" android:background="@android:color/transparent" />
+</GridLayout>
