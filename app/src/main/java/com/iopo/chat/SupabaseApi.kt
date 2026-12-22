@@ -3,9 +3,13 @@ package com.iopo.chat
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
+import okhttp3.ConnectionPool
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
 
 data class IopoShowcasePost(val id:String,val userId:String,val username:String,val displayName:String,val avatarUrl:String?,val type:String,val body:String,val mediaPath:String?,val mediaUrl:String?,val createdAt:String,val likeCount:Int,val commentCount:Int,val liked:Boolean,val saved:Boolean)
 data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String,val replyToId:String?)
@@ -24,26 +28,37 @@ data class IopoPresence(val online:Boolean,val lastSeenAt:String?)
 class SupabaseApi {
     private val base = BuildConfig.SUPABASE_URL
     private val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+    private val httpClient=OkHttpClient.Builder()
+        .connectTimeout(10,TimeUnit.SECONDS)
+        .readTimeout(20,TimeUnit.SECONDS)
+        .writeTimeout(30,TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .connectionPool(ConnectionPool(8,5,TimeUnit.MINUTES))
+        .build()
+    private val jsonType="application/json; charset=utf-8".toMediaType()
 
     private fun call(method:String,path:String,token:String?=null,body:JSONObject?=null,prefer:String?=null):String {
-        val c = URL(base+path).openConnection() as HttpURLConnection
-        try {
-            c.requestMethod=method; c.connectTimeout=15000; c.readTimeout=20000
-            c.setRequestProperty("apikey",key)
-            c.setRequestProperty("Authorization","Bearer ${token ?: key}")
-            c.setRequestProperty("Accept","application/json")
-            if(body!=null){c.doOutput=true;c.setRequestProperty("Content-Type","application/json")}
-            if(prefer!=null)c.setRequestProperty("Prefer",prefer)
-            if(body!=null)c.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}
-            val code=c.responseCode
-            val stream=if(code in 200..299)c.inputStream else c.errorStream
-            val text=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
-            if(code !in 200..299){
+        val verb=method.uppercase()
+        val requestBody=body?.toString()?.toRequestBody(jsonType)
+        val builder=Request.Builder().url(base+path)
+            .header("apikey",key)
+            .header("Authorization","Bearer ${token ?: key}")
+            .header("Accept","application/json")
+        if(prefer!=null)builder.header("Prefer",prefer)
+        val payload=when(verb){
+            "GET","HEAD"->null
+            "DELETE"->requestBody
+            else->requestBody?:ByteArray(0).toRequestBody(null)
+        }
+        val request=builder.method(verb,payload).build()
+        return httpClient.newCall(request).execute().use{response->
+            val text=response.body?.string().orEmpty()
+            if(!response.isSuccessful){
                 val detail=try{JSONObject(text).optString("message").ifBlank{text}}catch(_:Exception){text}
-                error("خطای Supabase ($code): $detail")
+                error("خطای Supabase (${response.code}): $detail")
             }
-            return text
-        } finally { c.disconnect() }
+            text
+        }
     }
 
     fun signInAnonymously():IopoSession {
@@ -241,14 +256,14 @@ class SupabaseApi {
 
     fun messages(s:IopoSession,chatId:String):List<IopoMessage>{
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,delivered_at,attachments(object_path,mime_type),reads:message_reads(user_id)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
+        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,delivered_at,attachments(object_path,mime_type),reads:message_reads(user_id)&chat_id=$chat&order=created_at.desc&limit=200",s.accessToken))
         val replyIds=(0 until rows.length()).mapNotNull{rows.getJSONObject(it).optString("reply_to_id").takeIf{v->v.isNotBlank()&&v!="null"}}.distinct()
         val replyBodies=if(replyIds.isEmpty())emptyMap() else {
             val inValue=URLEncoder.encode("("+replyIds.joinToString(",")+")","UTF-8")
             val replyRows=JSONArray(call("GET","/rest/v1/messages?select=id,body&id=in.$inValue",s.accessToken))
             (0 until replyRows.length()).associate{val row=replyRows.getJSONObject(it);row.getString("id") to row.optString("body")}
         }
-        return (0 until rows.length()).map{ index ->
+        return (0 until rows.length()).reversed().map{ index ->
             val x=rows.getJSONObject(index)
             val a=x.optJSONArray("attachments")?.optJSONObject(0)
             IopoMessage(x.getString("id"),x.getString("sender_id"),
@@ -273,19 +288,18 @@ class SupabaseApi {
     private fun encodedPath(path:String)=path.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
 
     private fun storageRequest(method:String,path:String,s:IopoSession,bytes:ByteArray?=null,mime:String="application/octet-stream"):String{
-        val conn=URL("$base/storage/v1/$path").openConnection() as HttpURLConnection
-        try{
-            conn.requestMethod=method
-            conn.connectTimeout=20000;conn.readTimeout=30000
-            conn.setRequestProperty("apikey",key)
-            conn.setRequestProperty("Authorization","Bearer ${s.accessToken}")
-            if(bytes!=null){conn.doOutput=true;conn.setRequestProperty("Content-Type",mime);conn.outputStream.use{it.write(bytes)}}
-            val code=conn.responseCode
-            val stream=if(code in 200..299)conn.inputStream else conn.errorStream
-            val text=stream?.bufferedReader()?.use{it.readText()}.orEmpty()
-            if(code !in 200..299)error("خطای فضای فایل ($code): $text")
-            return text
-        }finally{conn.disconnect()}
+        val verb=method.uppercase()
+        val payload=bytes?.toRequestBody(mime.toMediaType())
+        val request=Request.Builder().url("$base/storage/v1/$path")
+            .header("apikey",key)
+            .header("Authorization","Bearer ${s.accessToken}")
+            .method(verb,if(verb=="GET"||verb=="DELETE")null else payload?:ByteArray(0).toRequestBody(null))
+            .build()
+        return httpClient.newCall(request).execute().use{response->
+            val text=response.body?.string().orEmpty()
+            if(!response.isSuccessful)error("خطای فضای فایل (${response.code}): $text")
+            text
+        }
     }
 
     fun sendAttachment(s:IopoSession,chatId:String,fileName:String,mimeType:String,bytes:ByteArray,caption:String=""){
@@ -419,10 +433,11 @@ class SupabaseApi {
             JSONObject().put("p_call_id",callId))
     }
 
-    fun send(s:IopoSession,chatId:String,body:String,replyToId:String?=null,silent:Boolean=false){
+    fun send(s:IopoSession,chatId:String,body:String,replyToId:String?=null,silent:Boolean=false):IopoMessage{
         val payload=JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body).put("message_type","text").put("silent",silent)
         if(replyToId!=null)payload.put("reply_to_id",replyToId)
-        call("POST","/rest/v1/messages",s.accessToken,payload,"return=minimal")
+        val row=JSONArray(call("POST","/rest/v1/messages?select=id",s.accessToken,payload,"return=representation")).getJSONObject(0)
+        return IopoMessage(row.getString("id"),s.userId,body,"text",replyToId=replyToId)
     }
 
     fun editMessage(s:IopoSession,messageId:String,newBody:String){
