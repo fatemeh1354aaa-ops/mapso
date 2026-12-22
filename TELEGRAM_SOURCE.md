@@ -11,15 +11,18 @@ The official Telegram Android source is pinned as a Git submodule:
 The app keeps its own Supabase authentication, chat data, message transport, storage, and calls.
 Telegram's backend and account/session implementation are not used.
 
-The first adapted UI component is the chat-list row in
-`app/src/main/java/com/iopo/chat/MainActivity.kt`. Its layout proportions and hierarchy
-are ported from Telegram's `TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java`
-(56 dp avatar, 70 dp minimum row, name and preview hierarchy, inset divider), then adapted
-to the app's `IopoChat` model and Compose UI. The former RecyclerView/XML row is no longer
-used by the chat-list screen.
+The adapted UI components are in `app/src/main/java/com/iopo/chat/MainActivity.kt`:
 
-Next UI areas to port are the chat header and message composer, message cells, menus,
-and drawer. Telegram's original UI classes depend on its internal Android view framework
+- The chat-list row follows the layout proportions and hierarchy of Telegram's
+  `TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java` (56 dp avatar,
+  70 dp minimum row, name/preview hierarchy, inset divider), adapted to `IopoChat`.
+- The chat composer and reply strip now use a Telegram-style fixed white input surface,
+  attachment control, rounded message field, emoji control, circular send/voice action,
+  and an accent-bar reply preview. The app's existing Supabase send, attachment, and
+  voice-recording callbacks remain connected.
+
+These are source-informed Compose ports, not a direct transplant of Telegram's coupled
+Android View classes. Remaining UI areas include message cells/details, menus, and drawer. Telegram's original UI classes depend on its internal Android view framework
 and models, so they must be adapted component-by-component rather than copied as isolated
 Java files. No claim is made that the full Telegram UI has already been transferred.
 
