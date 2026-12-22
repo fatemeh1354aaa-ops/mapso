@@ -2140,11 +2140,22 @@ private fun ChatView(
                                             if(item.body.isNotBlank())Text(item.body,fontSize=14.sp,modifier=Modifier.padding(top=5.dp))
                                         }
                                         "audio" -> {
-                                            Row(Modifier.fillMaxWidth().clickable{onOpenAttachment(item)}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                                Surface(shape=CircleShape,color=TelegramBlue,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.PlayArrow,"پخش صدا",tint=Color.White)}}
-                                                Column(Modifier.weight(1f)){
-                                                    Text(if(item.mimeType?.startsWith("audio/")==true)"پیام صوتی" else "فایل صوتی",fontWeight=FontWeight.SemiBold,fontSize=14.sp)
-                                                    Text("برای پخش لمس کن",fontSize=11.sp,color=Color.Gray)
+                                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable{onOpenAttachment(item)}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                                Surface(shape=CircleShape,color=TelegramBlue,modifier=Modifier.size(43.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.PlayArrow,"پخش پیام صوتی",tint=Color.White,modifier=Modifier.size(25.dp))}}
+                                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                                    Text(if(item.mimeType?.startsWith("audio/")==true)"پیام صوتی" else "فایل صوتی",fontWeight=FontWeight.SemiBold,fontSize=13.sp,color=Color(0xFF263746))
+                                                    Canvas(Modifier.fillMaxWidth().height(25.dp)){
+                                                        val heights=listOf(7,12,17,10,20,14,8,18,23,12,16,9,21,14,7,18,12,22,10,16,8,19,13,7,15,21,11,17,9,14)
+                                                        val gap=4.dp.toPx()
+                                                        val barWidth=2.5.dp.toPx()
+                                                        val total=heights.size*(barWidth+gap)-gap
+                                                        heights.forEachIndexed{index,h->
+                                                            val x=(size.width-total)/2f+index*(barWidth+gap)
+                                                            val half=(h.dp.toPx())/2f
+                                                            drawLine(TelegramBlue.copy(alpha=if(index<12)1f else .42f),androidx.compose.ui.geometry.Offset(x,size.height/2-half),androidx.compose.ui.geometry.Offset(x,size.height/2+half),strokeWidth=barWidth,cap=StrokeCap.Round)
+                                                        }
+                                                    }
+                                                    Text("برای پخش لمس کن",fontSize=10.sp,color=Color(0xFF71808B))
                                                 }
                                             }
                                             if(item.body.isNotBlank())Text(item.body,fontSize=13.sp)
@@ -2297,7 +2308,7 @@ private fun ChatView(
                         AndroidView(factory={context->AudioWaveView(context).apply{setRecording(true)}},update={it.setRecording(true)},modifier=Modifier.weight(1f).height(32.dp).padding(horizontal=8.dp))
                         if(voiceLocked){
                             TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("🗑",color=MaterialTheme.colorScheme.error)}
-                            TextButton(onClick={onToggleRecording;voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("➤ ارسال",color=TelegramBlue)}
+                            TextButton(onClick={onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("➤ ارسال",color=TelegramBlue)}
                         }else TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو",color=TelegramBlue)}
                     }
                 }
