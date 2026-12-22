@@ -5,6 +5,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 import android.media.MediaRecorder
+import android.media.MediaPlayer
 import android.app.DownloadManager
 import android.location.Location
 import android.location.LocationListener
@@ -171,6 +172,9 @@ class MainActivity:ComponentActivity(){
     private var profileName by mutableStateOf("")
     private var profilePhone by mutableStateOf("")
     private var profileAvatar by mutableStateOf("")
+    private var mediaPreviewUrl by mutableStateOf<String?>(null)
+    private var mediaPreviewMime by mutableStateOf("")
+    private var mediaPreviewTitle by mutableStateOf("")
     private var notificationItems by mutableStateOf<List<IopoNotification>>(emptyList())
     private var pendingLocationPermission=false
     private var appVisible=false
@@ -276,6 +280,9 @@ class MainActivity:ComponentActivity(){
                         onLogout={menuScreen=false;logout()},
                         onGroups={menuScreen=false;loadPublicDirectory()}
                     )
+                    mediaPreviewUrl?.let{url->
+                        MediaPreviewDialog(url,mediaPreviewMime,mediaPreviewTitle,{mediaPreviewUrl=null;mediaPreviewMime="";mediaPreviewTitle=""})
+                    }
                     incomingCall?.let { invite ->
                         AlertDialog(
                             onDismissRequest={},
@@ -1121,9 +1128,15 @@ class MainActivity:ComponentActivity(){
             try{
                 val url=api.signedAttachmentUrl(s,path)
                 runOnUiThread{
-                    val intent=Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url),item.mimeType?: "*/*")
-                    try{startActivity(Intent.createChooser(intent,"بازکردن فایل"))}
-                    catch(_:Exception){status="برنامه‌ای برای بازکردن این فایل پیدا نشد."}
+                    if(item.type in listOf("image","video","audio")){
+                        mediaPreviewUrl=url
+                        mediaPreviewMime=item.mimeType?:when(item.type){"image"->"image/*";"video"->"video/*";else->"audio/*"}
+                        mediaPreviewTitle=item.body.ifBlank{"رسانه"}
+                    }else{
+                        val intent=Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url),item.mimeType?: "*/*")
+                        try{startActivity(Intent.createChooser(intent,"بازکردن فایل"))}
+                        catch(_:Exception){status="برنامه‌ای برای بازکردن این فایل پیدا نشد."}
+                    }
                 }
             }catch(e:Exception){runOnUiThread{status=e.message?:"بازکردن فایل ناموفق بود"}}
         }
@@ -2533,6 +2546,75 @@ private fun CallView(
             }
             Button(onClick=onEnd,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828))){
                 Text("پایان تماس")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaPreviewDialog(url:String,mime:String,title:String,onDismiss:()->Unit){
+    val isAudio=mime.startsWith("audio/")
+    val isVideo=mime.startsWith("video/")
+    if(isAudio){
+        val player=remember(url){MediaPlayer()}
+        var ready by remember(url){mutableStateOf(false)}
+        var playing by remember(url){mutableStateOf(false)}
+        var duration by remember(url){mutableIntStateOf(0)}
+        var position by remember(url){mutableIntStateOf(0)}
+        var failed by remember(url){mutableStateOf(false)}
+        DisposableEffect(url){
+            try{
+                player.setDataSource(url)
+                player.setOnPreparedListener{mp->duration=mp.duration.coerceAtLeast(0);ready=true}
+                player.setOnCompletionListener{playing=false;position=duration}
+                player.setOnErrorListener{_,_,_->failed=true;true}
+                player.prepareAsync()
+            }catch(_:Exception){failed=true}
+            onDispose{try{player.stop()}catch(_:Exception){};try{player.release()}catch(_:Exception){}}
+        }
+        LaunchedEffect(playing,ready){
+            while(playing&&ready){
+                position=player.currentPosition.coerceAtLeast(0)
+                delay(250)
+            }
+        }
+        AlertDialog(
+            onDismissRequest=onDismiss,
+            title={Text(title.ifBlank{"پیام صوتی"},fontWeight=FontWeight.Bold,color=Purple)},
+            text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text(if(failed)"پخش این فایل ممکن نشد." else if(!ready)"در حال آماده‌سازی صدا…" else "پخش پیام صوتی",color=Purple)
+                LinearProgressIndicator(progress={if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f) else 0f},modifier=Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)),color=Purple,trackColor=PurpleLight)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                    Text(String.format(java.util.Locale.US,"%02d:%02d",position/60000,(position/1000)%60),fontSize=13.sp)
+                    Text(String.format(java.util.Locale.US,"%02d:%02d",duration/60000,(duration/1000)%60),fontSize=13.sp,color=Color.Gray)
+                }
+                Button(onClick={
+                    if(ready){
+                        if(playing){player.pause();playing=false}
+                        else{if(position>=duration&&duration>0)player.seekTo(0);player.start();playing=true}
+                    }
+                },enabled=ready&&!failed,modifier=Modifier.fillMaxWidth()){
+                    Text(if(playing)"توقف موقت" else "پخش")
+                }
+            }},
+            confirmButton={TextButton(onClick=onDismiss){Text("بستن")}}
+        )
+    }else{
+        Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+            Column(Modifier.fillMaxSize().background(Color.Black),verticalArrangement=Arrangement.Center){
+                Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(title,Modifier.weight(1f),color=Color.White,maxLines=1)
+                    TextButton(onClick=onDismiss){Text("بستن",color=Color.White)}
+                }
+                if(isVideo){
+                    AndroidView(factory={ctx->android.widget.VideoView(ctx).apply{
+                        setVideoURI(Uri.parse(url))
+                        setMediaController(android.widget.MediaController(ctx).also{it.setAnchorView(this)})
+                        setOnPreparedListener{it.start()}
+                    }},modifier=Modifier.fillMaxWidth().weight(1f))
+                }else{
+                    AsyncImage(model=url,contentDescription=title,modifier=Modifier.fillMaxWidth().weight(1f),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                }
             }
         }
     }
