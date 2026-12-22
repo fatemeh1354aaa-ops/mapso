@@ -109,7 +109,7 @@ class SupabaseRealtime(
                         if (status == "ok") {
                             joined = true
                             reconnectScheduled.set(false)
-                            onStatus("اتصال لحظه‌ای برقرار شد.")
+                            onStatus("")
                         } else {
                             onStatus("اتصال لحظه‌ای برقرار نشد.")
                             scheduleReconnect()
