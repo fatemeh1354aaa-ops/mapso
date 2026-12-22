@@ -1754,14 +1754,11 @@ private fun IopoSideDrawer(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=8.dp,vertical=12.dp),
                         verticalArrangement=Arrangement.spacedBy(2.dp)
                     ){
-                        DrawerMenuItem("✉","پیام‌های ذخیره‌شده","فضای شخصی",onProfile)
                         DrawerMenuItem("👥","گروه‌ها","گروه‌های عمومی و عضویت",onGroups)
                         DrawerMenuItem("👤","پروفایل من","عکس و اطلاعات حساب",onProfile)
-                        DrawerMenuItem("☎","تماس‌ها","تماس‌های صوتی و تصویری",onNotifications)
                         DrawerMenuItem("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید",onNotifications)
                         Divider(Modifier.padding(vertical=8.dp),color=Color(0xFFE7EBEF))
                         DrawerMenuItem("⚙","تنظیمات","حساب، حریم خصوصی و ظاهر",onSettings)
-                        DrawerMenuItem("🎨","ویترین","پست‌ها و استوری‌ها",onNotifications)
                     }
                     Divider(color=MaterialTheme.colorScheme.outlineVariant)
                     Row(
