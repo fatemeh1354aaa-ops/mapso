@@ -1845,7 +1845,7 @@ private fun ChatsView(
                 selectedSearchResult=null
                 when(result.type){
                     "user"->onCreateDirect(result.description)
-                    "video"->onOpen(availableChats.firstOrNull{it.id==result.id}?:result.copy(type="group"))
+                    "video"->onOpen(chats.firstOrNull{it.id==result.id}?:result.copy(type="group"))
                     else->onJoinGroup(result)
                 }
             }){Text(when(result.type){"user"->"شروع گفتگو";"video"->"بازکردن گفتگو";else->"پیوستن به گروه"})}},
@@ -2024,7 +2024,7 @@ private fun ProfileEditView(
         }
     }
 }
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,presence:IopoPresence?,
@@ -2355,6 +2355,7 @@ private fun ChatView(
                 }
             }
         }
+        }
         StatusLine(status)
         Surface(
             modifier=Modifier.fillMaxWidth(),
@@ -2520,7 +2521,7 @@ private fun ChatView(
                         }
                     }
                 }
-                if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp,top=3.dp),fontSize=11.sp,color=TelegramBlue)
+                if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp).padding(top=3.dp),fontSize=11.sp,color=TelegramBlue)
             }
         }
     }
@@ -2730,7 +2731,6 @@ private fun ChatView(
             confirmButton={TextButton(onClick={groupDialog=false}){Text("بستن")}}
         )
     }
-}
 }
 
 @Composable
