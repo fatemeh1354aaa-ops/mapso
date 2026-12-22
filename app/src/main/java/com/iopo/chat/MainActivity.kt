@@ -348,10 +348,6 @@ class MainActivity:ComponentActivity(){
         busy=true;status=""
         worker.execute{
             try{
-                if(avatarUri!=null){
-                    val mime=contentResolver.getType(avatarUri)?: "image/jpeg"
-                    val bytes=contentResolver.openInputStream(avatarUri)?.use{it.readBytes()}?:error("خواندن عکس ممکن نشد.")
-                }
                 api.saveProfile(s,name,user,bio)
                 if(avatarUri!=null){
                     val mime=contentResolver.getType(avatarUri)?: "image/jpeg"
