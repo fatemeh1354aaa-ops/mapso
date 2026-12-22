@@ -304,10 +304,6 @@ class MainActivity:ComponentActivity(){
         worker.shutdown()
         super.onDestroy()
     }
-        try{networkCallback?.let{(getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)}}catch(_:Exception){}
-        networkCallback=null
-        super.onDestroy()
-    }
     override fun onWindowFocusChanged(hasFocus:Boolean){
         super.onWindowFocusChanged(hasFocus)
         if(hasFocus) hideNavigationBar()
