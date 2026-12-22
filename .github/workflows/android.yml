@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'app/src/main/java/com/iopo/chat/MainActivity.kt'
+      - 'app/src/main/java/com/iopo/chat/SupabaseApi.kt'
       - '.github/workflows/android.yml'
 
 permissions:
