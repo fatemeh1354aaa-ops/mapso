@@ -68,6 +68,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.clickable
@@ -1736,8 +1738,14 @@ private fun IopoSideDrawer(
         }
         AnimatedVisibility(
             visible=visible,
-            enter=slideInHorizontally(initialOffsetX={-it})+fadeIn(),
-            exit=slideOutHorizontally(targetOffsetX={-it})+fadeOut()
+            enter=slideInHorizontally(
+                initialOffsetX={-it},
+                animationSpec=spring(dampingRatio=0.82f,stiffness=Spring.StiffnessMediumLow)
+            )+fadeIn(animationSpec=androidx.compose.animation.core.tween(durationMillis=120)),
+            exit=slideOutHorizontally(
+                targetOffsetX={-it},
+                animationSpec=spring(dampingRatio=0.9f,stiffness=Spring.StiffnessMedium)
+            )+fadeOut(animationSpec=androidx.compose.animation.core.tween(durationMillis=100))
         ){
             Surface(
                 modifier=Modifier.fillMaxHeight().fillMaxWidth(.83f).widthIn(max=380.dp),
