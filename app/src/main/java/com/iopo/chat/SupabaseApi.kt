@@ -148,6 +148,41 @@ class SupabaseApi {
         }
     }
 
+    fun searchDirectory(s:IopoSession,query:String):List<IopoChat>{
+        val q=query.trim().removePrefix("@")
+        if(q.isBlank()) return emptyList()
+        val term=URLEncoder.encode("ilike.*$q*","UTF-8")
+        val users=JSONArray(call("GET","/rest/v1/profiles?select=id,username,display_name&username=$term&order=username.asc&limit=20",s.accessToken))
+        val results=mutableListOf<IopoChat>()
+        for(i in 0 until users.length()){
+            val u=users.getJSONObject(i)
+            val username=u.optString("username")
+            if(username.isNotBlank()) results.add(IopoChat(u.getString("id"),u.optString("display_name").ifBlank{username},"user",username))
+        }
+        val groups=searchPublicGroups(s,q)
+        results.addAll(groups)
+        if(q.matches(Regex("[0-9a-fA-F-]{36}"))){
+            val id=URLEncoder.encode("eq.$q","UTF-8")
+            val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type,description,avatar_url&id=$id&chat_type=eq.group&visibility=eq.public&limit=1",s.accessToken))
+            if(rows.length()>0){
+                val x=rows.getJSONObject(0)
+                if(results.none{it.id==x.getString("id")}) results.add(IopoChat(x.getString("id"),x.optString("title").ifBlank{"گروه"},"group",x.optString("description"),x.optString("avatar_url")))
+            }
+        }
+        return results
+    }
+
+    fun searchVideos(s:IopoSession,availableChats:List<IopoChat>,query:String):List<IopoChat>{
+        val q=query.trim()
+        val found=mutableListOf<IopoChat>()
+        for(chat in availableChats){
+            val rows=messages(s,chat.id)
+            rows.filter{it.mimeType?.startsWith("video/")==true && (q.isBlank()||it.body.contains(q,true))}
+                .forEach{m->found.add(IopoChat(chat.id,chat.title,"video",m.body,m.attachmentPath))}
+        }
+        return found
+    }
+
     fun searchPublicGroups(s:IopoSession,query:String):List<IopoChat>{
         val term=URLEncoder.encode("ilike.*${query.trim()}*","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type,description,avatar_url&chat_type=eq.group&visibility=eq.public&title=$term&order=created_at.desc&limit=40",s.accessToken))
