@@ -15,11 +15,13 @@ public final class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatHold
     }
 
     private final List<ChatModel> items = new ArrayList<>();
-    private final OnChatClickListener listener;
+    private OnChatClickListener listener;
 
     public ChatAdapter(OnChatClickListener listener) {
         this.listener = listener;
     }
+
+    public void setOnChatClickListener(OnChatClickListener listener) { this.listener = listener; }
 
     public void submitList(List<ChatModel> chats) {
         items.clear();
