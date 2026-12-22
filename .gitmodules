@@ -1,0 +1,3 @@
+[submodule "telegram-android-upstream"]
+	path = telegram-android-upstream
+	url = https://github.com/TelegramMessenger/Telegram-Android.git
