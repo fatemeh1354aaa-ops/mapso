@@ -290,7 +290,7 @@ class MainActivity:ComponentActivity(){
                         "chat" -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::resolveAttachmentUrl,::openLocationMessage,replyTarget,
-                            ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,::cancelVoiceRecording,
+                            ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,::cancelVoiceRecording,{runCatching{(voiceRecorder?.maxAmplitude?:0).toFloat()/32767f}.getOrDefault(0f)},
                             reactionSummaries,::scheduleCurrentMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite,::updateCurrentGroupDescription)
@@ -1954,7 +1954,7 @@ private fun ChatView(
     onBack:()->Unit,onSend:(String,Boolean)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri,String)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,onResolveAttachmentUrl:(IopoMessage,(String?)->Unit)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
-    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,onCancelRecording:()->Unit,
+    onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,onCancelRecording:()->Unit,onVoiceAmplitude:()->Float,
     reactionSummaries:Map<String,String>,onSchedule:(String,String,Boolean)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
     peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit,
@@ -2003,11 +2003,18 @@ private fun ChatView(
     var voiceDragX by remember{mutableFloatStateOf(0f)}
     var voiceDragY by remember{mutableFloatStateOf(0f)}
     var voiceDurationSeconds by remember{mutableIntStateOf(0)}
+    var voiceAmplitude by remember{mutableFloatStateOf(0f)}
     LaunchedEffect(isRecording){
         if(isRecording){
             voiceDurationSeconds=0
             while(isRecording){delay(1000);voiceDurationSeconds++}
-        }else voiceDurationSeconds=0
+        }else{voiceDurationSeconds=0;voiceAmplitude=0f}
+    }
+    LaunchedEffect(isRecording){
+        while(isRecording){
+            voiceAmplitude=runCatching{onVoiceAmplitude().coerceIn(0f,1f)}.getOrDefault(0f)
+            delay(75)
+        }
     }
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
@@ -2305,7 +2312,7 @@ private fun ChatView(
                             fontSize=12.sp,
                             fontWeight=FontWeight.SemiBold
                         )
-                        AndroidView(factory={context->AudioWaveView(context).apply{setRecording(true)}},update={it.setRecording(true)},modifier=Modifier.weight(1f).height(32.dp).padding(horizontal=8.dp))
+                        AndroidView(factory={context->AudioWaveView(context).apply{setRecording(true);setLevel(voiceAmplitude)}},update={it.setRecording(isRecording);it.setLevel(voiceAmplitude)},modifier=Modifier.weight(1f).height(32.dp).padding(horizontal=8.dp))
                         if(voiceLocked){
                             TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("🗑",color=MaterialTheme.colorScheme.error)}
                             TextButton(onClick={onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("➤ ارسال",color=TelegramBlue)}
