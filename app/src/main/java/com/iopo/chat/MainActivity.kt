@@ -178,7 +178,7 @@ class MainActivity:ComponentActivity(){
         val isAuthCallback=intent?.data?.let{it.scheme=="vlachat"&&it.host=="login-callback"}==true
         if(isAuthCallback) handleIntent(intent) else {
             if(intent?.data?.host=="group-invite")handleIntent(intent)
-            if(session!=null)refreshSession()
+            if(session!=null)refreshSession() else startAnonymousSession()
         }
         setContent{
             val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
@@ -193,9 +193,7 @@ class MainActivity:ComponentActivity(){
                             {endCall(true)}
                         )
                         busy && session==null -> CenterText("در حال اتصال به vlachat...")
-                        session==null -> LoginView(status,busy,::sendLink)
-                        busy && session!=null && !session!!.emailVerified -> CenterText("در حال بررسی تأیید ایمیل…")
-                        session!=null && !session!!.emailVerified -> EmailVerificationView(session!!.email.orEmpty(),status,busy,::resendEmailVerification,::logout)
+                        session==null -> CenterText("در حال ساخت فضای امن vlachat…")
                         !profileOk -> ProfileView(status,busy,::saveProfile)
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
@@ -306,13 +304,26 @@ class MainActivity:ComponentActivity(){
                 val invite=pendingGroupInvite
                 val joinedGroupId=if(ok&&invite!=null)try{api.acceptGroupInvite(s,invite)}catch(_:Exception){null}else null
                 val finalChats=if(ok&&invite!=null)api.chats(s)else list
-                runOnUiThread{customFolders=loadedFolders;folderMemberships=loadedFolderMembers;pendingGroupInvite=if(invite!=null)null else pendingGroupInvite;activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=finalChats;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(joinedGroupId!=null)finalChats.firstOrNull{it.id==joinedGroupId}?.let{openChat(it)};if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
+                runOnUiThread{customFolders=loadedFolders;folderMemberships=loadedFolderMembers;pendingGroupInvite=if(invite!=null)null else pendingGroupInvite;activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=finalChats;appSettings=prefs;notificationItems=notices;busy=false;if(joinedGroupId!=null)finalChats.firstOrNull{it.id==joinedGroupId}?.let{openChat(it)};if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){
                 val message=e.message?:"خطا در دریافت اطلاعات"
                 if(message.contains("قبلاً از حساب خارج شده است")){
                     store.clear()
                     runOnUiThread{session=null;profileOk=false;busy=false;status=message}
                 }else runOnUiThread{busy=false;status=message}
+            }
+        }
+    }
+
+    private fun startAnonymousSession(){
+        busy=true;status=""
+        worker.execute{
+            try{
+                val fresh=api.signInAnonymously()
+                store.save(fresh)
+                runOnUiThread{session=fresh;loadAccount(fresh)}
+            }catch(e:Exception){
+                runOnUiThread{busy=false;status="ساخت حساب بدون ثبت‌نام ممکن نشد: "+(e.message?:"خطای ناشناخته")}
             }
         }
     }
@@ -326,16 +337,20 @@ class MainActivity:ComponentActivity(){
         }
     }
 
-    private fun saveProfile(name:String,user:String,phone:String){
+    private fun saveProfile(name:String,user:String,bio:String,avatarUri:Uri?){
         val s=session?:return
-        if(name.isBlank()||user.length !in 3..24||!user.matches(Regex("[A-Za-z0-9_]+"))||
-            !phone.matches(Regex("^\\+[1-9][0-9]{7,14}$"))){
-            status="نام، نام کاربری ۳ تا ۲۴ حرفی و شماره با کد کشور مثل +4915... را درست وارد کن.";return
+        if(name.trim().length !in 2..40||user.length !in 3..24||!user.matches(Regex("[A-Za-z0-9_]+"))||bio.length>160){
+            status="نام، نام کاربری ۳ تا ۲۴ حرفی و بیوگرافی حداکثر ۱۶۰ نویسه را بررسی کن.";return
         }
         busy=true;status=""
         worker.execute{
             try{
-                api.saveProfile(s,name,user,phone)
+                if(avatarUri!=null){
+                    val mime=contentResolver.getType(avatarUri)?: "image/jpeg"
+                    val bytes=contentResolver.openInputStream(avatarUri)?.use{it.readBytes()}?:error("خواندن عکس ممکن نشد.")
+                    api.uploadAvatar(s,"profile",mime,bytes)
+                }
+                api.saveProfile(s,name,user,bio)
                 val list=api.chats(s)
                 val prefs=api.getSettings(s)
                 val notices=api.notifications(s)
@@ -1307,18 +1322,27 @@ private fun EmailVerificationView(email:String,status:String,busy:Boolean,onRese
 }
 
 @Composable
-private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)->Unit){
+private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,Uri?)->Unit){
     var name by remember{mutableStateOf("")}
     var username by remember{mutableStateOf("")}
-    var phone by remember{mutableStateOf("+49")}
-    Column(Modifier.fillMaxSize().padding(22.dp),verticalArrangement=Arrangement.Center){
-        Text("ساخت پروفایل",fontSize=25.sp,color=Purple,fontWeight=FontWeight.Bold)
-        Text("شماره برای ساخت حساب لازم است و عمومی نمی‌شود مگر اینکه خودت اجازه بدهی.")
-        OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("نام نمایشی")})
-        OutlinedTextField(username,{username=it},Modifier.fillMaxWidth(),label={Text("نام کاربری انگلیسی")})
-        OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره با کد کشور")})
-        Button(onClick={onSave(name,username,phone)},enabled=!busy,modifier=Modifier.fillMaxWidth()){
-            Text(if(busy)"در حال ذخیره..." else "ساخت حساب")
+    var bio by remember{mutableStateOf("")}
+    var avatar by remember{mutableStateOf<Uri?>(null)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){avatar=it}
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+        Text("پروفایل خودت رو بساز",fontSize=25.sp,color=Purple,fontWeight=FontWeight.Bold)
+        Text("بدون ایمیل، شماره تلفن یا رمز عبور؛ فقط همین سه مورد.")
+        Spacer(Modifier.height(18.dp))
+        if(avatar!=null)AsyncImage(model=avatar,contentDescription="عکس پروفایل",modifier=Modifier.size(104.dp).clip(CircleShape))
+        else Surface(Modifier.size(104.dp),shape=CircleShape,color=Pale){Box(contentAlignment=Alignment.Center){Text("＋",fontSize=40.sp,color=Purple)}}
+        TextButton(onClick={picker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy){Text("انتخاب عکس پروفایل")}
+        OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("نام نمایشی")},singleLine=true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(username,{username=it},Modifier.fillMaxWidth(),label={Text("نام کاربری انگلیسی")},singleLine=true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(bio,{bio=it},Modifier.fillMaxWidth(),label={Text("بیوگرافی")},minLines=2,maxLines=4,supportingText={Text("${bio.length}/160")})
+        Spacer(Modifier.height(12.dp))
+        Button(onClick={onSave(name,username,bio,avatar)},enabled=!busy,modifier=Modifier.fillMaxWidth()){
+            Text(if(busy)"در حال ذخیره..." else "ورود به vlachat")
         }
         StatusLine(status)
     }
