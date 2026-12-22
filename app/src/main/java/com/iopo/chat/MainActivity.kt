@@ -2070,6 +2070,7 @@ private fun ChatView(
                 var menuExpanded by remember(item.id){mutableStateOf(false)}
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp).animateItem(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Surface(
+                        modifier=Modifier.combinedClickable(onClick={},onLongClick={menuExpanded=true}),
                         color=when(wallpaper){
                             "dark" -> if(item.senderId==myId) Color(0xFF2B5278) else Color(0xFF182533)
                             "white" -> if(item.senderId==myId) Color(0xFFE5F3DC) else Color.White
@@ -2125,7 +2126,7 @@ private fun ChatView(
                                     }
                                 }
                                 else -> {
-                                    Text(item.body,modifier=Modifier.combinedClickable(onClick={},onLongClick={menuExpanded=true}),fontSize=15.sp,lineHeight=20.sp)
+                                    Text(item.body,fontSize=15.sp,lineHeight=20.sp)
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
@@ -2135,11 +2136,24 @@ private fun ChatView(
                     }
                     Box(Modifier.size(1.dp)){
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
-                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("ترجمه")},onClick={menuExpanded=false;translatingItem=item;translationError="";translatedText=""})
-                            DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
-                            listOf("👍","❤️","😂","😮","😢","👏","🔥").forEach{emoji->
-                                DropdownMenuItem(text={Text("$emoji واکنش")},onClick={menuExpanded=false;onReact(item,emoji)})
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp),
+                                horizontalArrangement=Arrangement.SpaceEvenly,
+                                verticalAlignment=Alignment.CenterVertically
+                            ){
+                                listOf("👍","❤️","😂","😮","😢","👏","🔥").forEach{emoji->
+                                    Text(emoji,modifier=Modifier.clip(CircleShape).clickable{menuExpanded=false;onReact(item,emoji)}.padding(7.dp),fontSize=21.sp)
+                                }
                             }
+                            if(item.type=="text"&&!item.deleted){
+                                DropdownMenuItem(text={Text("کپی")},onClick={
+                                    menuExpanded=false
+                                    chatContext.getSystemService(android.content.ClipboardManager::class.java)
+                                        ?.setPrimaryClip(android.content.ClipData.newPlainText("message",item.body))
+                                })
+                                DropdownMenuItem(text={Text("ترجمه")},onClick={menuExpanded=false;translatingItem=item;translationError="";translatedText=""})
+                            }
+                            DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
                             if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick={menuExpanded=false;forwardingItem=item})
                             if(item.senderId==myId&&!item.deleted){
                                 DropdownMenuItem(text={Text("ویرایش")},onClick={menuExpanded=false;editing=item;editDraft=item.body})
