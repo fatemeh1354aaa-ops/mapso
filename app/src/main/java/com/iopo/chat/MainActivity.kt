@@ -2696,7 +2696,19 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
   StatusLine(status)
  }
  if(compose)AlertDialog(onDismissRequest={compose=false},title={Text("انتشار در ویترین")},text={Column{Row{FilterChip(type=="post",{type="post"},{Text("پست")});FilterChip(type=="story",{type="story"},{Text("استوری")})};OutlinedTextField(body,{body=it},label={Text("متن یا کپشن")});Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={imagePicker.launch("image/*")}){Text("انتخاب عکس")};OutlinedButton(onClick={videoPicker.launch("video/*")}){Text("انتخاب ویدیو")}}
-            if(picked!=null)Text("رسانه انتخاب شد.",fontSize=12.sp,color=Purple)}},confirmButton={TextButton(enabled=(body.isNotBlank()||picked!=null)&&!busy,onClick={onPublish(type,body,picked);compose=false;body="";picked=null}){Text("انتشار")}},dismissButton={TextButton(onClick={compose=false}){Text("لغو")}})
+            if(picked!=null){
+                val previewMime=context.contentResolver.getType(picked!!)
+                if(previewMime?.startsWith("image/")==true){
+                    AsyncImage(model=picked,contentDescription="پیش‌نمایش پست",modifier=Modifier.fillMaxWidth().heightIn(max=190.dp).clip(RoundedCornerShape(14.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                }else if(previewMime?.startsWith("video/")==true){
+                    AndroidView(factory={ctx->android.widget.VideoView(ctx).apply{
+                        setVideoURI(picked)
+                        setMediaController(android.widget.MediaController(ctx).also{it.setAnchorView(this)})
+                        setOnPreparedListener{it.start()}
+                    }},modifier=Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(14.dp)))
+                }
+                Text("پیش‌نمایش رسانه و کپشن قبل از انتشار",fontSize=12.sp,color=Purple)
+            }}},confirmButton={TextButton(enabled=(body.isNotBlank()||picked!=null)&&!busy,onClick={onPublish(type,body,picked);compose=false;body="";picked=null}){Text("انتشار")}},dismissButton={TextButton(onClick={compose=false}){Text("لغو")}})
  if(selected!=null)AlertDialog(onDismissRequest=onCloseComments,title={Text("دیدگاه‌ها")},text={Column(Modifier.heightIn(max=420.dp)){LazyColumn(Modifier.weight(1f,false)){items(comments,key={it.id}){c->Column(Modifier.padding(vertical=5.dp)){Text(c.username,fontWeight=FontWeight.Bold);if(c.replyToId!=null)Text("پاسخ به دیدگاه",fontSize=10.sp,color=Purple);Text(c.body);TextButton(onClick={replyTo=c.id}){Text("پاسخ",fontSize=11.sp)}}}};if(replyTo!=null)Row(verticalAlignment=Alignment.CenterVertically){Text("در حال پاسخ به دیدگاه",Modifier.weight(1f),fontSize=11.sp,color=Purple);TextButton(onClick={replyTo=null}){Text("لغو")}}
             OutlinedTextField(draft,{draft=it},placeholder={Text("دیدگاهت را بنویس...")})}},confirmButton={TextButton(enabled=draft.isNotBlank()&&!busy,onClick={onAddComment(draft,replyTo);draft="";replyTo=null}){Text("ارسال")}},dismissButton={TextButton(onClick={onCloseComments;draft="";replyTo=null}){Text("بستن")}})
     BackHandler(enabled=activeStory!=null||compose||selected!=null){
