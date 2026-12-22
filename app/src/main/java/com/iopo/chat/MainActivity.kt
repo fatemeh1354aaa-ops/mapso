@@ -107,12 +107,12 @@ import androidx.compose.ui.unit.sp
 import java.util.concurrent.Executors
 import java.io.File
 
-private val Purple=Color(0xFF6A1B9A)
+private val Purple=Color(0xFF3390EC)
 private val TelegramBlue=Color(0xFF3390EC)
-private val PurpleDark=Color(0xFF4A148C)
-private val PurpleLight=Color(0xFFE1BEE7)
-private val PurpleBg=Color.White
-private val PurpleAccent=Color(0xFF9C27B0)
+private val PurpleDark=Color(0xFF2478C8)
+private val PurpleLight=Color(0xFFEAF3FC)
+private val PurpleBg=Color(0xFFF4F7FA)
+private val PurpleAccent=Color(0xFF3390EC)
 private val Pale=PurpleLight
 private val TgHeader=Color.White
 private val TgChatBg=Color.White
@@ -1760,13 +1760,17 @@ private fun IopoSideDrawer(
                         }
                     }
                     Column(
-                        Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp,vertical=18.dp),
-                        verticalArrangement=Arrangement.spacedBy(8.dp)
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=8.dp,vertical=12.dp),
+                        verticalArrangement=Arrangement.spacedBy(2.dp)
                     ){
-                        DrawerMenuItem("👥","گروه‌ها","دیدن تعداد اعضا و افراد آنلاین",onGroups)
+                        DrawerMenuItem("✉","پیام‌های ذخیره‌شده","فضای شخصی",onProfile)
+                        DrawerMenuItem("👥","گروه‌ها","گروه‌های عمومی و عضویت",onGroups)
                         DrawerMenuItem("👤","پروفایل من","عکس و اطلاعات حساب",onProfile)
+                        DrawerMenuItem("☎","تماس‌ها","تماس‌های صوتی و تصویری",onNotifications)
                         DrawerMenuItem("🔔","اعلان‌ها","پیام‌ها و تماس‌های جدید",onNotifications)
-                        DrawerMenuItem("⚙️","تنظیمات","ظاهر و تنظیمات برنامه",onSettings)
+                        Divider(Modifier.padding(vertical=8.dp),color=Color(0xFFE7EBEF))
+                        DrawerMenuItem("⚙","تنظیمات","حساب، حریم خصوصی و ظاهر",onSettings)
+                        DrawerMenuItem("🎨","ویترین","پست‌ها و استوری‌ها",onNotifications)
                     }
                     Divider(color=MaterialTheme.colorScheme.outlineVariant)
                     Row(
