@@ -1688,6 +1688,7 @@ private fun ChatView(
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     val musicPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
+    val chatContext=LocalContext.current
     var speechStatus by remember{mutableStateOf("")}
     val speechLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
         if(result.resultCode==android.app.Activity.RESULT_OK){
@@ -1825,7 +1826,7 @@ private fun ChatView(
                     }
                 }
                 TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹" else "🎙")}
-                TextButton(onClick={speechStatus="";if(ContextCompat.checkSelfPermission(androidx.compose.ui.platform.LocalContext.current,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)},enabled=!busy&&!isRecording){Text("🎤 متن")}
+                TextButton(onClick={speechStatus="";if(ContextCompat.checkSelfPermission(chatContext,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)},enabled=!busy&&!isRecording){Text("🎤 متن")}
                 TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
                 OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
                 IconButton(onClick={onSend(draft,silentSend);draft=""},enabled=!busy&&draft.isNotBlank()){
