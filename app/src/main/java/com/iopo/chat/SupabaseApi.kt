@@ -152,12 +152,21 @@ class SupabaseApi {
         val q=query.trim().removePrefix("@")
         if(q.isBlank()) return emptyList()
         val term=URLEncoder.encode("ilike.*$q*","UTF-8")
-        val users=JSONArray(call("GET","/rest/v1/profiles?select=id,username,display_name&username=$term&order=username.asc&limit=20",s.accessToken))
         val results=mutableListOf<IopoChat>()
+        val users=JSONArray(call("GET","/rest/v1/profiles?select=id,username,display_name&username=$term&order=username.asc&limit=20",s.accessToken))
         for(i in 0 until users.length()){
             val u=users.getJSONObject(i)
             val username=u.optString("username")
             if(username.isNotBlank()) results.add(IopoChat(u.getString("id"),u.optString("display_name").ifBlank{username},"user",username))
+        }
+        if(q.matches(Regex("[0-9a-fA-F-]{36}"))){
+            val id=URLEncoder.encode("eq.$q","UTF-8")
+            val byId=JSONArray(call("GET","/rest/v1/profiles?select=id,username,display_name&id=$id&limit=1",s.accessToken))
+            if(byId.length()>0){
+                val u=byId.getJSONObject(0)
+                val username=u.optString("username")
+                if(username.isNotBlank()&&results.none{it.id==u.getString("id")})results.add(IopoChat(u.getString("id"),u.optString("display_name").ifBlank{username},"user",username))
+            }
         }
         val groups=searchPublicGroups(s,q)
         results.addAll(groups)
