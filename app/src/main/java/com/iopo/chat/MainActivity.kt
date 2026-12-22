@@ -222,7 +222,7 @@ class MainActivity:ComponentActivity(){
         setContent{
             val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
             MaterialTheme(colorScheme=scheme){
-                Surface(Modifier.fillMaxSize(),color=if(appSettings.darkMode)Color(0xFF17131F) else Color(0xFFF8F7FA)){
+                Surface(Modifier.fillMaxSize(),color=if(appSettings.darkMode)Color(0xFF17131F) else Color(0xFFF5EFFA)){
                     BackHandler(enabled=menuScreen||settingsScreen||notificationsScreen||groupsScreen||showcaseScreen||profileScreen||active!=null){
                         when{
                             menuScreen -> menuScreen=false
