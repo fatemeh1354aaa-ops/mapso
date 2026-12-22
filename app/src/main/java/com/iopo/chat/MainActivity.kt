@@ -83,6 +83,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -1847,7 +1848,7 @@ private fun GroupDirectoryView(
         if(visibleGroups.isEmpty()&&!busy)Text(if(query.isBlank())"گروه عمومی‌ای پیدا نشد." else "گروهی با این نام پیدا نشد.",Modifier.padding(18.dp),color=Color.Gray)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
             items(visibleGroups,key={it.id}){group->
-                Card(Modifier.fillMaxWidth().padding(vertical=5.dp),shape=RoundedCornerShape(16.dp)){
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).animateItem(),shape=RoundedCornerShape(16.dp)){
                     Column(Modifier.fillMaxWidth().padding(14.dp)){
                         Text(group.title,fontWeight=FontWeight.Bold,fontSize=17.sp)
                         Spacer(Modifier.height(6.dp))
@@ -2029,7 +2030,7 @@ private fun ChatView(
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=6.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             items(visibleItems,key={it.id}){item->
                 var menuExpanded by remember(item.id){mutableStateOf(false)}
-                Row(Modifier.fillMaxWidth().padding(horizontal=3.dp),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().padding(horizontal=3.dp).animateItem(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Surface(
                         color=when(wallpaper){
                             "dark" -> if(item.senderId==myId) Color(0xFF2B5278) else Color(0xFF182533)
@@ -2418,7 +2419,7 @@ private fun SettingsView(
                     Text("تنظیمات",Modifier.padding(start=18.dp,top=18.dp,bottom=8.dp),fontSize=13.sp,color=muted)
                 }
                 items(entries){entry->
-                    Row(Modifier.fillMaxWidth().background(Color.White).clickable{page=entry.second}.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+                    Row(Modifier.fillMaxWidth().animateItem().background(Color.White).clickable{page=entry.second}.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
                         Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFEAF3FC)),contentAlignment=Alignment.Center){Text(entry.first,fontSize=19.sp)}
                         Column(Modifier.weight(1f).padding(start=14.dp)){
                             Text(entry.second,fontSize=16.sp,color=ink,fontWeight=FontWeight.Medium)
@@ -2516,7 +2517,7 @@ private fun NotificationsView(
         if(items.isEmpty())Text("فعلاً اعلانی نداری.",Modifier.padding(20.dp),color=Color.Gray)
         LazyColumn(Modifier.fillMaxSize().padding(12.dp)){
             items(items){notice->
-                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(notice)},
+                Card(Modifier.fillMaxWidth().padding(vertical=5.dp).animateItem().clickable{onOpen(notice)},
                     colors=CardDefaults.cardColors(containerColor=if(notice.read)Color.White else Pale)){
                     Column(Modifier.padding(14.dp)){
                         Text(notice.type.replace("_"," "),fontWeight=FontWeight.Bold)
