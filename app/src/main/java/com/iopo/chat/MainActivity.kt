@@ -72,6 +72,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
@@ -2068,19 +2074,32 @@ private fun ChatView(
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=6.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             items(visibleItems,key={it.id}){item->
                 var menuExpanded by remember(item.id){mutableStateOf(false)}
+                val targetBubbleColor=when(wallpaper){
+                    "dark" -> if(item.senderId==myId) Color(0xFF2B5278) else Color(0xFF182533)
+                    "white" -> if(item.senderId==myId) Color(0xFFE5F3DC) else Color.White
+                    else -> if(item.senderId==myId) TgOutgoing else TgIncoming
+                }
+                val bubbleColor by animateColorAsState(
+                    targetValue=targetBubbleColor,
+                    animationSpec=tween(durationMillis=180),
+                    label="messageBubbleColor"
+                )
+                val bubbleScale by animateFloatAsState(
+                    targetValue=if(menuExpanded) 0.985f else 1f,
+                    animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMedium),
+                    label="messageBubbleScale"
+                )
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp).animateItem(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Box {
                     Surface(
-                        modifier=Modifier.combinedClickable(onClick={},onLongClick={menuExpanded=true}),
-                        color=when(wallpaper){
-                            "dark" -> if(item.senderId==myId) Color(0xFF2B5278) else Color(0xFF182533)
-                            "white" -> if(item.senderId==myId) Color(0xFFE5F3DC) else Color.White
-                            else -> if(item.senderId==myId) TgOutgoing else TgIncoming
-                        },
+                        modifier=Modifier
+                            .graphicsLayer { scaleX=bubbleScale; scaleY=bubbleScale }
+                            .combinedClickable(onClick={},onLongClick={menuExpanded=true}),
+                        color=bubbleColor,
                         contentColor=if(wallpaper=="dark") Color.White else MaterialTheme.colorScheme.onSurface,
-                        shape=RoundedCornerShape(topStart=13.dp,topEnd=13.dp,bottomStart=if(item.senderId==myId)13.dp else 4.dp,bottomEnd=if(item.senderId==myId)4.dp else 13.dp)
+                        shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(item.senderId==myId)16.dp else 5.dp,bottomEnd=if(item.senderId==myId)5.dp else 16.dp)
                     ){
-                        Column(Modifier.widthIn(max=310.dp).padding(horizontal=12.dp,vertical=7.dp)){
+                        Column(Modifier.widthIn(max=310.dp).animateContentSize(animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMediumLow)).padding(horizontal=12.dp,vertical=7.dp)){
                             if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=TelegramBlue)
                             when{
                                 item.deleted -> Text("این پیام حذف شده است",color=Color.Gray,fontSize=13.sp)
@@ -2131,8 +2150,19 @@ private fun ChatView(
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
-                            reactionSummaries[item.id]?.takeIf{it.isNotBlank()}?.let{Text(it,fontSize=11.sp,color=TelegramBlue,modifier=Modifier.padding(top=5.dp))}
-                            if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)TelegramBlue else Color.Gray,modifier=Modifier.align(Alignment.End))
+                            AnimatedVisibility(
+                                visible=!reactionSummaries[item.id].isNullOrBlank(),
+                                enter=fadeIn(tween(150))+expandVertically(tween(180)),
+                                exit=fadeOut(tween(100))+shrinkVertically(tween(140))
+                            ){
+                                Text(reactionSummaries[item.id].orEmpty(),fontSize=11.sp,color=TelegramBlue,modifier=Modifier.padding(top=5.dp))
+                            }
+                            if(item.senderId==myId && chat.type=="direct"){
+                                Row(Modifier.align(Alignment.End),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                                    Text(if(item.edited)"ویرایش شد" else "",fontSize=9.sp,color=Color.Gray)
+                                    Text(if(item.readByPeer)"✓✓" else "✓",fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(item.readByPeer)TelegramBlue else Color.Gray)
+                                }
+                            }
                         }
                     }
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
