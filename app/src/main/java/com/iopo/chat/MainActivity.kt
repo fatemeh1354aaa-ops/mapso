@@ -308,10 +308,11 @@ class MainActivity:ComponentActivity(){
     private fun hideNavigationBar(){
         WindowInsetsControllerCompat(window,window.decorView).let { controller ->
             controller.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         if(Build.VERSION.SDK_INT>=29){
             window.isNavigationBarContrastEnforced=false
+            window.isStatusBarContrastEnforced=false
         }
     }
 
@@ -1486,21 +1487,19 @@ private fun ChatsView(
     }
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize()){
-            Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=14.dp, vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().background(TgHeader).padding(horizontal=8.dp, vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
+                IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منو",tint=Color.White)}
                 Column(Modifier.weight(1f)){
-                    Text("vlachat",color=Purple,fontWeight=FontWeight.Bold,fontSize=23.sp)
-                    if(connectionLabel.isNotBlank())Text(connectionLabel,fontSize=10.sp,color=Color(0xFF7C8791),maxLines=1)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                        Text("vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=21.sp)
+                        if(connectionLabel.isNotBlank())Text(connectionLabel,fontSize=9.sp,color=Color.White,maxLines=1,modifier=Modifier.weight(1f,false))
+                    }
+                    if(connectionLabel.isBlank())Text(" ",fontSize=9.sp,color=Color.White.copy(alpha=.7f))
                 }
-                IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color.DarkGray)}
-                IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منو",tint=Color.DarkGray)}
+                IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color.White)}
+                IconButton(onClick={onSearchGroups(groupQuery.ifBlank{" "})}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
             }
-            Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),shape=RoundedCornerShape(24.dp),color=Color(0xFFF1F3F5)){
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Icon(Icons.Default.Search,null,tint=Color.Gray,modifier=Modifier.padding(start=14.dp))
-                    OutlinedTextField(groupQuery,{groupQuery=it},Modifier.weight(1f),placeholder={Text("جست‌وجوی گروه‌های عمومی")},singleLine=true,colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,focusedContainerColor=Color.Transparent))
-                    IconButton(onClick={onSearchGroups(groupQuery)},enabled=!busy&&groupQuery.isNotBlank()){Icon(Icons.Default.ArrowForward,"جست‌وجو",tint=Purple)}
-                }
-            }
+
             if(publicGroups.isNotEmpty()){
                 Text("گروه‌های پیدا شده",Modifier.padding(start=16.dp,top=6.dp),fontWeight=FontWeight.Bold,color=Purple)
                 publicGroups.forEach{group->
@@ -1512,15 +1511,15 @@ private fun ChatsView(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
-                OutlinedTextField(username,{username=it},Modifier.weight(1f),placeholder={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true,shape=RoundedCornerShape(22.dp))
-                IconButton(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Icon(Icons.Filled.Send,"شروع گفتگو",tint=Purple)}
-            }
+
             if(foldersEnabled){
-                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    listOf("همه","خصوصی","گروه‌ها").forEach{folder->TextButton(onClick={selectedFolder=folder}){Text(folder,color=if(selectedFolder==folder)Purple else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal)}}
-                    customFolders.forEach{folder->Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={selectedFolder=folder.name}){Text(folder.name,color=if(selectedFolder==folder.name)Purple else Color.Gray,fontWeight=if(selectedFolder==folder.name)FontWeight.Bold else FontWeight.Normal)};IconButton(onClick={onDeleteFolder(folder.id)}){Icon(Icons.Default.Close,"حذف پوشه",tint=Color.Gray)}}}
-                    TextButton(onClick={showFolderDialog=true}){Text("＋ پوشه")}
+                Row(Modifier.fillMaxWidth().background(TgHeader).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+                    (listOf("همه","خصوصی","گروه‌ها")+customFolders.map{it.name}).forEach{folder->
+                        TextButton(onClick={selectedFolder=folder},contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp)){
+                            Text(folder,color=if(selectedFolder==folder)Color.White else Color(0xFFD5E4EF),fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal,fontSize=13.sp)
+                        }
+                    }
+                    TextButton(onClick={showFolderDialog=true},contentPadding=PaddingValues(horizontal=9.dp)){Text("＋",color=Color.White,fontSize=18.sp)}
                 }
             }
             if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
@@ -1529,20 +1528,20 @@ private fun ChatsView(
                 items(visibleChats,key={it.id}){chat->
                     Column(Modifier.fillMaxWidth()){
                         Row(
-                            Modifier.fillMaxWidth().clickable{onOpen(chat)}.padding(horizontal=14.dp,vertical=10.dp),
+                            Modifier.fillMaxWidth().clickable{onOpen(chat)}.padding(horizontal=12.dp,vertical=8.dp),
                             verticalAlignment=Alignment.CenterVertically
                         ){
                             Box(
-                                Modifier.size(54.dp).clip(CircleShape).background(if(chat.type=="group")Color(0xFFE3F2FD) else Color(0xFFE8EAF6)),
+                                Modifier.size(52.dp).clip(CircleShape).background(if(chat.type=="group")Color(0xFFE3F2FD) else Color(0xFFE8EAF6)),
                                 contentAlignment=Alignment.Center
                             ){
                                 Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},fontSize=if(chat.type=="group")23.sp else 22.sp,color=Color(0xFF517DA2),fontWeight=FontWeight.Bold)
                             }
                             Spacer(Modifier.width(13.dp))
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center){
-                                Text(chat.title,fontWeight=FontWeight.SemiBold,fontSize=15.sp,maxLines=1)
+                                Text(chat.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1,color=Color(0xFF17212B))
                                 Spacer(Modifier.height(4.dp))
-                                Text(if(chat.type=="group")"گروه · برای مشاهده پیام‌ها وارد شو" else "گفتگوی خصوصی",color=Color(0xFF7A8791),fontSize=12.sp,maxLines=1)
+                                Text(if(chat.type=="group")"گروه · برای مشاهده پیام‌ها وارد شو" else "گفتگوی خصوصی",color=Color(0xFF8A969F),fontSize=12.sp,maxLines=1)
                             }
                             Box{
                                 IconButton(onClick={folderMenuChat=chat.id;folderMenuExpanded=true}){Text("⋮",fontSize=20.sp,color=Color(0xFF7A8791))}
@@ -1557,7 +1556,7 @@ private fun ChatsView(
                 }
             }
             StatusLine(status)
-            VlaBottomBar("chats",{},onShowcase,onSettings)
+            // Telegram-style chat list keeps the conversation area full-height; other sections remain in the drawer.
         }
         FloatingActionButton(onClick={showCreateGroup=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),containerColor=Purple,contentColor=Color.White){
             Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
