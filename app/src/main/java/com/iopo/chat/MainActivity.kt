@@ -368,7 +368,8 @@ class MainActivity:ComponentActivity(){
                     if(chat.type=="direct")api.markChatRead(s,chat.id)
                     val refreshed=if(chat.type=="direct")api.messages(s,chat.id) else rows
                     val presence=peer?.let{api.presence(s,it)}
-                    runOnUiThread{messages=refreshed;peerPresence=presence;groupMemberItems=members;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
+                    val reactions=api.reactionSummary(s,chat.id)
+                    runOnUiThread{messages=refreshed;reactionSummaries=reactions;peerPresence=presence;groupMemberItems=members;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
                 }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
@@ -420,7 +421,7 @@ class MainActivity:ComponentActivity(){
         }}
     }
 
-    private fun sendMessage(text:String){
+    private fun sendMessage(text:String,silent:Boolean=false){
         val s=session?:return;val chat=active?:return
         if(text.isBlank())return
         busy=true
@@ -431,8 +432,9 @@ class MainActivity:ComponentActivity(){
                     val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}
                     if(peer!=null&&api.isBlocked(s,peer))error("این کاربر را مسدود کرده‌ای؛ ابتدا رفع مسدودی کن.")
                 }
-                api.send(s,chat.id,text.trim(),reply?.id);val rows=api.messages(s,chat.id)
-                runOnUiThread{messages=rows;replyTarget=null;busy=false;status=""}}
+                api.send(s,chat.id,text.trim(),reply?.id,silent);val rows=api.messages(s,chat.id)
+                runOnUiThread{messages=rows;replyTarget=null;busy=false;status=if(silent)"پیام بی‌صدا ارسال شد." else ""}
+            }
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال پیام ناموفق بود"}}
         }
     }
@@ -1286,7 +1288,9 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String)
 @Composable
 private fun ChatsView(
     chats:List<IopoChat>,publicGroups:List<IopoChat>,status:String,busy:Boolean,unread:Int,foldersEnabled:Boolean,
+    customFolders:List<IopoChatFolder>,folderMemberships:Map<String,Set<String>>,
     onOpen:(IopoChat)->Unit,onCreate:(String)->Unit,onCreateDirect:(String)->Unit,onSearchGroups:(String)->Unit,onJoinGroup:(IopoChat)->Unit,
+    onCreateFolder:(String)->Unit,onAddToFolder:(String,String)->Unit,onShowcase:()->Unit,
     onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
 ){
     var title by remember{mutableStateOf("")}
@@ -1294,7 +1298,16 @@ private fun ChatsView(
     var username by remember{mutableStateOf("")}
     var groupQuery by remember{mutableStateOf("")}
     var selectedFolder by remember{mutableStateOf("همه")}
-    val visibleChats=when(selectedFolder){"خصوصی"->chats.filter{it.type=="direct"};"گروه‌ها"->chats.filter{it.type=="group"};else->chats}
+    var folderName by remember{mutableStateOf("")}
+    var showFolderDialog by remember{mutableStateOf(false)}
+    var folderMenuChat by remember{mutableStateOf<String?>(null)}
+    var folderMenuExpanded by remember{mutableStateOf(false)}
+    val activeCustomFolder=customFolders.firstOrNull{it.name==selectedFolder}
+    val visibleChats=when(selectedFolder){
+        "خصوصی"->chats.filter{it.type=="direct"}
+        "گروه‌ها"->chats.filter{it.type=="group"}
+        else->if(activeCustomFolder!=null)chats.filter{it.id in (folderMemberships[activeCustomFolder.id]?:emptySet())} else chats
+    }
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize()){
             Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
@@ -1305,6 +1318,7 @@ private fun ChatsView(
                         Text("ارتباط ساده، امن و دونفره",color=Color.White.copy(alpha=.82f),fontSize=12.sp)
                     }
                     Row(verticalAlignment=Alignment.CenterVertically){
+                        TextButton(onClick=onShowcase){Text("ویترین",color=Color.White)}
                         TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
                         TextButton(onClick=onMenu){Text("☰",color=Color.White,fontSize=22.sp)}
                     }
@@ -1333,11 +1347,12 @@ private fun ChatsView(
             }
             if(foldersEnabled){
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    listOf("همه","خصوصی","گروه‌ها").forEach{folder->
+                    (listOf("همه","خصوصی","گروه‌ها")+customFolders.map{it.name}).forEach{folder->
                         TextButton(onClick={selectedFolder=folder}){
                             Text(folder,color=if(selectedFolder==folder)Purple else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal)
                         }
                     }
+                    TextButton(onClick={showFolderDialog=true}){Text("＋ پوشه")}
                 }
             }
             if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
@@ -1349,9 +1364,16 @@ private fun ChatsView(
                         Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                             Text(if(chat.type=="group")"👥" else "💬",fontSize=22.sp)
                             Spacer(Modifier.width(12.dp))
-                            Column{
+                            Column(Modifier.weight(1f)){
                                 Text(chat.title,fontWeight=FontWeight.Bold)
                                 Text(if(chat.type=="group")"گروه" else "گفتگوی خصوصی",color=Color.Gray,fontSize=12.sp)
+                            }
+                            Box{
+                                IconButton(onClick={folderMenuChat=chat.id;folderMenuExpanded=true}){Text("⋮",fontSize=20.sp,color=Purple)}
+                                DropdownMenu(expanded=folderMenuExpanded&&folderMenuChat==chat.id,onDismissRequest={folderMenuExpanded=false;folderMenuChat=null}){
+                                    if(customFolders.isEmpty())DropdownMenuItem(text={Text("اول یک پوشه بساز")},onClick={folderMenuExpanded=false;showFolderDialog=true})
+                                    customFolders.forEach{folder->DropdownMenuItem(text={Text("افزودن به ${folder.name}")},onClick={folderMenuExpanded=false;folderMenuChat=null;onAddToFolder(folder.id,chat.id)})}
+                                }
                             }
                         }
                     }
@@ -1363,6 +1385,14 @@ private fun ChatsView(
         FloatingActionButton(onClick={showCreateGroup=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),containerColor=Purple,contentColor=Color.White){
             Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
         }
+    }
+    if(showFolderDialog){
+        AlertDialog(
+            onDismissRequest={showFolderDialog=false},title={Text("ساخت پوشه گفتگو")},
+            text={OutlinedTextField(folderName,{folderName=it},singleLine=true,label={Text("نام پوشه")})},
+            confirmButton={TextButton(enabled=folderName.isNotBlank()&&!busy,onClick={onCreateFolder(folderName.trim());folderName="";showFolderDialog=false}){Text("ساخت پوشه")}},
+            dismissButton={TextButton(onClick={showFolderDialog=false}){Text("لغو")}}
+        )
     }
     if(showCreateGroup){
         AlertDialog(
@@ -1585,10 +1615,11 @@ private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=
 @Composable
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,presence:IopoPresence?,
-    onBack:()->Unit,onSend:(String)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
+    onBack:()->Unit,onSend:(String,Boolean)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
     onUpload:(Uri)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,
+    reactionSummaries:Map<String,String>,onSchedule:(String,String,Boolean)->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
     peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit,
     onReact:(IopoMessage,String)->Unit,onCreateInvite:()->Unit
@@ -1611,6 +1642,11 @@ private fun ChatView(
     var searchQuery by remember{mutableStateOf("")}
     var editing by remember{mutableStateOf<IopoMessage?>(null)}
     var editDraft by remember{mutableStateOf("")}
+    var attachmentMenu by remember{mutableStateOf(false)}
+    var silentSend by remember{mutableStateOf(false)}
+    var scheduleDialog by remember{mutableStateOf(false)}
+    var scheduleDate by remember{mutableStateOf(java.time.LocalDate.now().plusDays(1).toString())}
+    var scheduleTime by remember{mutableStateOf("19:00")}
     val visibleItems=if(searchQuery.trim().isEmpty())items else items.filter{it.body.contains(searchQuery.trim(),true)}
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
@@ -1689,6 +1725,7 @@ private fun ChatView(
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
+                            reactionSummaries[item.id]?.takeIf{it.isNotBlank()}?.let{Text(it,fontSize=11.sp,color=Purple,modifier=Modifier.padding(top=5.dp))}
                             if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
                             if(item.type=="text"&&!item.deleted)TextButton(onClick={translatingItem=item;translationError="";translatedText=""}){Text("ترجمه",fontSize=11.sp)}
                         }
@@ -1720,21 +1757,45 @@ private fun ChatView(
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal=8.dp)){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-                TextButton(onClick={imagePicker.launch(arrayOf("image/*"))},enabled=!busy){Text("🖼 عکس")}
-                TextButton(onClick={videoPicker.launch(arrayOf("video/*"))},enabled=!busy){Text("🎬 ویدیو")}
-                TextButton(onClick={musicPicker.launch(arrayOf("audio/*"))},enabled=!busy){Text("🎵 موسیقی")}
-                TextButton(onClick={filePicker.launch(arrayOf("*/*"))},enabled=!busy){Text("📎 فایل")}
-            }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Box{
+                    TextButton(onClick={attachmentMenu=true},enabled=!busy){Text("📎")}
+                    DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
+                        DropdownMenuItem(text={Text("🖼 عکس")},onClick={attachmentMenu=false;imagePicker.launch(arrayOf("image/*"))})
+                        DropdownMenuItem(text={Text("🎬 ویدیو")},onClick={attachmentMenu=false;videoPicker.launch(arrayOf("video/*"))})
+                        DropdownMenuItem(text={Text("🎵 موسیقی")},onClick={attachmentMenu=false;musicPicker.launch(arrayOf("audio/*"))})
+                        DropdownMenuItem(text={Text("📁 فایل")},onClick={attachmentMenu=false;filePicker.launch(arrayOf("*/*"))})
+                    }
+                }
                 TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹" else "🎙")}
                 TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
                 OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
-                IconButton(onClick={onSend(draft);draft=""},enabled=!busy&&draft.isNotBlank()){
+                IconButton(onClick={onSend(draft,silentSend);draft=""},enabled=!busy&&draft.isNotBlank()){
                     Icon(Icons.Default.Send,"ارسال",tint=Purple)
                 }
             }
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
+                Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=silentSend,onCheckedChange={silentSend=it});Text("ارسال بی‌صدا",fontSize=12.sp)}
+                TextButton(onClick={scheduleDialog=true},enabled=draft.isNotBlank()&&!busy){Text("🕒 زمان‌بندی")}
+            }
         }
+    }
+    if(scheduleDialog){
+        AlertDialog(
+            onDismissRequest={scheduleDialog=false},title={Text("زمان‌بندی پیام")},
+            text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("تاریخ و ساعت را به وقت دستگاه وارد کن.")
+                OutlinedTextField(scheduleDate,{scheduleDate=it},singleLine=true,label={Text("تاریخ (YYYY-MM-DD)")})
+                OutlinedTextField(scheduleTime,{scheduleTime=it},singleLine=true,label={Text("ساعت (HH:MM)")})
+                Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=silentSend,onCheckedChange={silentSend=it});Text("ارسال بی‌صدا")}
+            }},
+            confirmButton={TextButton(onClick={try{
+                val local=java.time.LocalDateTime.parse("${scheduleDate}T${scheduleTime}:00")
+                onSchedule(draft,local.atZone(java.time.ZoneId.systemDefault()).toInstant().toString(),silentSend)
+                draft="";scheduleDialog=false
+            }catch(_:Exception){translationError="تاریخ یا ساعت معتبر نیست."}},enabled=draft.isNotBlank()&&!busy){Text("ثبت زمان‌بندی")}},
+            dismissButton={TextButton(onClick={scheduleDialog=false}){Text("لغو")}}
+        )
     }
     if(translatingItem!=null){
         AlertDialog(
