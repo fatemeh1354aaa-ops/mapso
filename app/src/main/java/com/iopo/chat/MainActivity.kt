@@ -298,6 +298,14 @@ class MainActivity:ComponentActivity(){
     override fun onDestroy(){
         try{networkCallback?.let{(getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)}}catch(_:Exception){}
         networkCallback=null
+        lifecycleHandler.removeCallbacks(heartbeatRunnable)
+        stopRealtime()
+        endCall(false)
+        worker.shutdown()
+        super.onDestroy()
+    }
+        try{networkCallback?.let{(getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)}}catch(_:Exception){}
+        networkCallback=null
         super.onDestroy()
     }
     override fun onWindowFocusChanged(hasFocus:Boolean){
@@ -1383,7 +1391,6 @@ class MainActivity:ComponentActivity(){
         }
     }
 
-    override fun onDestroy(){lifecycleHandler.removeCallbacks(heartbeatRunnable);stopRealtime();endCall(false);worker.shutdown();super.onDestroy()}
 }
 
 @Composable
