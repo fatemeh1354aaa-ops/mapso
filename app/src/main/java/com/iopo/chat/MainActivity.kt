@@ -85,6 +85,8 @@ class MainActivity:ComponentActivity(){
     private var callStatus by mutableStateOf("در حال آماده‌سازی تماس…")
     private var micEnabled by mutableStateOf(true)
     private var cameraEnabled by mutableStateOf(true)
+    private var speakerEnabled by mutableStateOf(true)
+    private val callTimeoutRunnable=Runnable{if(activeCallIsCaller&&activeCallId!=null){callStatus="پاسخی دریافت نشد.";endCall(true)}}
     private var pendingPermissionVideo=false
     private val pendingIce=mutableListOf<Pair<String,JSONObject>>()
     private var session by mutableStateOf<IopoSession?>(null)
@@ -167,9 +169,10 @@ class MainActivity:ComponentActivity(){
                 Surface(Modifier.fillMaxSize(),color=if(appSettings.darkMode)Color(0xFF17131F) else Color(0xFFF8F7FA)){
                     when{
                         callScreen && callManager!=null -> CallView(
-                            callManager!!,activeCallType=="video",callStatus,micEnabled,cameraEnabled,
+                            callManager!!,activeCallType=="video",callStatus,micEnabled,cameraEnabled,speakerEnabled,
                             {micEnabled=!micEnabled;callManager?.setMicrophoneEnabled(micEnabled)},
                             {cameraEnabled=!cameraEnabled;callManager?.setCameraEnabled(cameraEnabled)},
+                            {speakerEnabled=!speakerEnabled;callManager?.setSpeakerEnabled(speakerEnabled)},
                             {endCall(true)}
                         )
                         busy && session==null -> CenterText("در حال اتصال به vlachat...")
@@ -1062,6 +1065,8 @@ class MainActivity:ComponentActivity(){
                     activeCallType=if(video)"video" else "audio"
                     activeCallIsCaller=true
                     callScreen=true
+                    lifecycleHandler.removeCallbacks(callTimeoutRunnable);lifecycleHandler.postDelayed(callTimeoutRunnable,45_000)
+                    speakerEnabled=true
                     micEnabled=true
                     cameraEnabled=true
                     try{
@@ -1086,7 +1091,7 @@ class MainActivity:ComponentActivity(){
             this,video,
             {candidate->sendCallSignal("ice",candidate)},
             {track->runOnUiThread{if(track!=null)callStatus="ویدیوی طرف مقابل وصل شد."}},
-            {state->runOnUiThread{callStatus=state}}
+            {state->runOnUiThread{callStatus=state;if(state=="تماس وصل شد")lifecycleHandler.removeCallbacks(callTimeoutRunnable)}}
         )
     }
 
@@ -1132,7 +1137,7 @@ class MainActivity:ComponentActivity(){
                 if(callManager!=null && callId==activeCallId) callManager?.addRemoteIce(payload)
                 else if(activeCallId==null) pendingIce.add(callId to payload)
             }
-            "accept"->if(callId==activeCallId)callStatus="تماس پذیرفته شد؛ در حال اتصال…"
+            "accept"->if(callId==activeCallId){lifecycleHandler.removeCallbacks(callTimeoutRunnable);callStatus="تماس پذیرفته شد؛ در حال اتصال…"}
             "reject"->if(callId==activeCallId){callStatus="تماس رد شد.";endCall(false)}
             "end"->if(callId==activeCallId){callStatus="تماس پایان یافت.";endCall(false)}
         }
@@ -1154,6 +1159,8 @@ class MainActivity:ComponentActivity(){
         activeCallIsCaller=false
         incomingCall=null
         callScreen=true
+        lifecycleHandler.removeCallbacks(callTimeoutRunnable)
+        speakerEnabled=true
         micEnabled=true
         cameraEnabled=true
         val video=activeCallType=="video"
@@ -1182,6 +1189,7 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun endCall(sendRemote:Boolean){
+        lifecycleHandler.removeCallbacks(callTimeoutRunnable)
         val s=session
         val callId=activeCallId
         if(sendRemote && s!=null && callId!=null)sendCallSignal("end")
@@ -2158,8 +2166,8 @@ private fun NotificationsView(
 
 @Composable
 private fun CallView(
-    manager:WebRtcCallManager,video:Boolean,status:String,micEnabled:Boolean,cameraEnabled:Boolean,
-    onToggleMic:()->Unit,onToggleCamera:()->Unit,onEnd:()->Unit
+    manager:WebRtcCallManager,video:Boolean,status:String,micEnabled:Boolean,cameraEnabled:Boolean,speakerEnabled:Boolean,
+    onToggleMic:()->Unit,onToggleCamera:()->Unit,onToggleSpeaker:()->Unit,onEnd:()->Unit
 ){
     Column(Modifier.fillMaxSize().background(Color(0xFF17131F))){
         Box(Modifier.weight(1f).fillMaxWidth()){
@@ -2200,6 +2208,7 @@ private fun CallView(
             Button(onClick=onToggleMic,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){
                 Text(if(micEnabled)"قطع میکروفون" else "روشن‌کردن میکروفون")
             }
+            Button(onClick=onToggleSpeaker,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){Text(if(speakerEnabled)"بلندگو روشن" else "بلندگو خاموش")}
             if(video){
                 Button(onClick=onToggleCamera,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF51445F))){
                     Text(if(cameraEnabled)"خاموش‌کردن دوربین" else "روشن‌کردن دوربین")
@@ -2258,4 +2267,6 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
             if(picked!=null)Text("رسانه انتخاب شد.",fontSize=12.sp,color=Purple)}},confirmButton={TextButton(enabled=(body.isNotBlank()||picked!=null)&&!busy,onClick={onPublish(type,body,picked);compose=false;body="";picked=null}){Text("انتشار")}},dismissButton={TextButton(onClick={compose=false}){Text("لغو")}})
  if(selected!=null)AlertDialog(onDismissRequest=onCloseComments,title={Text("دیدگاه‌ها")},text={Column(Modifier.heightIn(max=420.dp)){LazyColumn(Modifier.weight(1f,false)){items(comments,key={it.id}){c->Column(Modifier.padding(vertical=5.dp)){Text(c.username,fontWeight=FontWeight.Bold);if(c.replyToId!=null)Text("پاسخ به دیدگاه",fontSize=10.sp,color=Purple);Text(c.body);TextButton(onClick={replyTo=c.id}){Text("پاسخ",fontSize=11.sp)}}}};if(replyTo!=null)Row(verticalAlignment=Alignment.CenterVertically){Text("در حال پاسخ به دیدگاه",Modifier.weight(1f),fontSize=11.sp,color=Purple);TextButton(onClick={replyTo=null}){Text("لغو")}}
             OutlinedTextField(draft,{draft=it},placeholder={Text("دیدگاهت را بنویس...")})}},confirmButton={TextButton(enabled=draft.isNotBlank()&&!busy,onClick={onAddComment(draft,replyTo);draft="";replyTo=null}){Text("ارسال")}},dismissButton={TextButton(onClick={onCloseComments;draft="";replyTo=null}){Text("بستن")}})
+    if(activeStory!=null){val story=activeStory!!;AlertDialog(onDismissRequest={activeStory=null},title={Text(story.username)},text={Column{if(story.mediaUrl!=null){if(story.mediaPath?.substringAfterLast(".")?.lowercase() in listOf("mp4","webm"))androidx.compose.ui.viewinterop.AndroidView(factory={ctx->android.widget.VideoView(ctx).apply{setVideoURI(Uri.parse(story.mediaUrl));setOnPreparedListener{it.isLooping=true;start()}}},modifier=Modifier.fillMaxWidth().height(360.dp))else coil.compose.AsyncImage(story.mediaUrl,null,Modifier.fillMaxWidth().height(360.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)};Text(story.body,Modifier.padding(top=8.dp))}},confirmButton={TextButton(onClick={activeStory=null}){Text("بستن")}})}
+
 }
