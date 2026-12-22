@@ -93,6 +93,12 @@ class MainActivity:ComponentActivity(){
     private var chats by mutableStateOf<List<IopoChat>>(emptyList())
     private var publicGroupResults by mutableStateOf<List<IopoChat>>(emptyList())
     private var publicDirectory by mutableStateOf<List<IopoPublicGroup>>(emptyList())
+    private var customFolders by mutableStateOf<List<IopoChatFolder>>(emptyList())
+    private var folderMemberships by mutableStateOf<Map<String,Set<String>>>(emptyMap())
+    private var reactionSummaries by mutableStateOf<Map<String,String>>(emptyMap())
+    private var showcaseScreen by mutableStateOf(false)
+    private var showcaseItems by mutableStateOf<List<String>>(emptyList())
+    private var pendingGroupInvite by mutableStateOf<String?>(null)
     private var groupsScreen by mutableStateOf(false)
     private var active by mutableStateOf<IopoChat?>(null)
     private var messages by mutableStateOf<List<IopoMessage>>(emptyList())
@@ -165,14 +171,17 @@ class MainActivity:ComponentActivity(){
                         settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         groupsScreen -> GroupDirectoryView(publicDirectory,busy,status,::joinDirectoryGroup,{groupsScreen=false})
+                        showcaseScreen -> ShowcaseView(showcaseItems,status,busy,::publishShowcaseItem,{showcaseScreen=false;showcaseItems=emptyList()})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,
+                            reactionSummaries,::scheduleCurrentMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite)
-                        else -> ChatsView(chats,publicGroupResults,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
+                        else -> ChatsView(chats,publicGroupResults,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,customFolders,folderMemberships,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
+                            ::createChatFolder,::addChatToFolder,{showcaseScreen=true;loadShowcase()},
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
                     IopoSideDrawer(
@@ -208,7 +217,17 @@ class MainActivity:ComponentActivity(){
 
     private fun handleIntent(intent:Intent?){
         val uri=intent?.data?:return
-        if(uri.scheme!="vlachat"||uri.host!="login-callback")return
+        if(uri.scheme!="vlachat")return
+        if(uri.host=="group-invite"){
+            val token=uri.getQueryParameter("token").orEmpty()
+            if(token.isBlank()){status="لینک دعوت معتبر نیست.";return}
+            pendingGroupInvite=token
+            val current=session
+            if(current!=null&&profileOk)processGroupInvite(current,token)
+            else status="بعد از ورود، دعوت گروه به‌صورت خودکار بررسی می‌شود."
+            return
+        }
+        if(uri.host!="login-callback")return
         busy=true
         worker.execute{
             try{
@@ -253,7 +272,12 @@ class MainActivity:ComponentActivity(){
                 val prefs=if(ok)api.getSettings(s)else IopoSettings()
                 val notices=if(ok)api.notifications(s)else emptyList()
                 val phone=if(ok)api.privatePhone(s)else ""
-                runOnUiThread{activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=list;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
+                val loadedFolders=if(ok)api.folders(s)else emptyList()
+                val loadedFolderMembers=if(ok)api.folderMemberships(s)else emptyMap()
+                val invite=pendingGroupInvite
+                if(ok&&invite!=null){try{api.acceptGroupInvite(s,invite)}catch(_:Exception){}}
+                val finalChats=if(ok&&invite!=null)api.chats(s)else list
+                runOnUiThread{customFolders=loadedFolders;folderMemberships=loadedFolderMembers;pendingGroupInvite=if(invite!=null)null else pendingGroupInvite;activeDeviceIsPrimary=deviceIsPrimary;profileOk=ok;chats=finalChats;appSettings=prefs;notificationItems=notices;profilePhone=phone;busy=false;if(ok){startRealtime(null);startPresenceHeartbeat()};if(!ok)status="پروفایلت را تکمیل کن."}
             }catch(e:Exception){
                 val message=e.message?:"خطا در دریافت اطلاعات"
                 if(message.contains("قبلاً از حساب خارج شده است")){
@@ -554,7 +578,70 @@ class MainActivity:ComponentActivity(){
 
     private fun reactToMessage(item:IopoMessage,emoji:String){
         val s=session?:return
-        worker.execute{try{api.setReaction(s,item.id,emoji);runOnUiThread{status="واکنش ثبت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"ثبت واکنش ناموفق بود"}}}
+        val chat=active?:return
+        worker.execute{try{
+            api.setReaction(s,item.id,emoji)
+            val summary=api.reactionSummary(s,chat.id)
+            runOnUiThread{reactionSummaries=summary;status="واکنش ثبت شد."}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"ثبت واکنش ناموفق بود"}}}
+    }
+
+    private fun refreshReactionSummary(chatId:String){
+        val s=session?:return
+        worker.execute{try{val summary=api.reactionSummary(s,chatId);runOnUiThread{if(active?.id==chatId)reactionSummaries=summary}}catch(_:Exception){}}
+    }
+
+    private fun processGroupInvite(s:IopoSession,token:String){
+        worker.execute{try{
+            val chatId=api.acceptGroupInvite(s,token)
+            val rows=api.chats(s)
+            val group=rows.firstOrNull{it.id==chatId}
+            runOnUiThread{
+                pendingGroupInvite=null;chats=rows
+                if(group!=null)openChat(group) else status="عضویت انجام شد؛ فهرست گفتگوها به‌روزرسانی شد."
+            }
+        }catch(e:Exception){runOnUiThread{pendingGroupInvite=null;status=e.message?:"پذیرش دعوت ناموفق بود"}}}
+    }
+
+    private fun createChatFolder(name:String){
+        val s=session?:return
+        if(name.trim().isEmpty())return
+        worker.execute{try{
+            api.createFolder(s,name)
+            val folders=api.folders(s)
+            runOnUiThread{customFolders=folders;status="پوشه ساخته شد."}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"ساخت پوشه ناموفق بود"}}}
+    }
+
+    private fun addChatToFolder(folderId:String,chatId:String){
+        val s=session?:return
+        worker.execute{try{
+            api.addChatToFolder(s,folderId,chatId)
+            val members=api.folderMemberships(s)
+            runOnUiThread{folderMemberships=members;status="گفتگو به پوشه اضافه شد."}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"افزودن به پوشه ناموفق بود"}}}
+    }
+
+    private fun loadShowcase(){
+        val s=session?:return
+        worker.execute{try{val rows=api.showcase(s);runOnUiThread{showcaseItems=rows}}catch(e:Exception){runOnUiThread{status=e.message?:"دریافت ویترین ناموفق بود"}}}
+    }
+
+    private fun publishShowcaseItem(type:String,body:String){
+        val s=session?:return
+        worker.execute{try{
+            api.publishShowcase(s,type,body)
+            val rows=api.showcase(s)
+            runOnUiThread{showcaseItems=rows;status="در ویترین منتشر شد."}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"انتشار ناموفق بود"}}}
+    }
+
+    private fun scheduleCurrentMessage(body:String,sendAt:String,silent:Boolean){
+        val s=session?:return;val chat=active?:return
+        worker.execute{try{
+            api.scheduleMessage(s,chat.id,body,sendAt,silent)
+            runOnUiThread{status="پیام برای زمان تعیین‌شده ثبت شد."}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"زمان‌بندی پیام ناموفق بود"}}}
     }
 
     private fun createCurrentGroupInvite(){
