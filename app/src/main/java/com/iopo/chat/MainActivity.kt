@@ -2522,10 +2522,39 @@ private fun CenterText(text:String){
 
 @Composable
 private fun VlaBottomBar(selected:String,onChats:()->Unit,onShowcase:()->Unit,onSettings:()->Unit){
-    NavigationBar(containerColor=Color.White,contentColor=Purple){
-        NavigationBarItem(selected=selected=="chats",onClick=onChats,icon={Icon(Icons.Default.Chat,"گفتگوها")},label={Text("چت‌ها")})
-        NavigationBarItem(selected=selected=="showcase",onClick=onShowcase,icon={Icon(Icons.Default.VideoLibrary,"ویترین")},label={Text("ویترین")})
-        NavigationBarItem(selected=selected=="settings",onClick=onSettings,icon={Icon(Icons.Default.Person,"تنظیمات")},label={Text("تنظیمات")})
+    // Compact Telegram-inspired tab strip, using vlachat's existing sections.
+    Surface(
+        modifier=Modifier.fillMaxWidth(),
+        color=Color.White,
+        shadowElevation=5.dp
+    ){
+        Row(
+            Modifier.fillMaxWidth().height(62.dp).padding(horizontal=5.dp),
+            horizontalArrangement=Arrangement.SpaceEvenly,
+            verticalAlignment=Alignment.CenterVertically
+        ){
+            data class Tab(val key:String,val label:String,val icon:androidx.compose.ui.graphics.vector.ImageVector,val action:()->Unit)
+            val tabs=listOf(
+                Tab("chats","گفتگوها",Icons.Default.Chat,onChats),
+                Tab("showcase","ویترین",Icons.Default.VideoLibrary,onShowcase),
+                Tab("settings","تنظیمات",Icons.Default.Person,onSettings)
+            )
+            tabs.forEach{tab->
+                val active=selected==tab.key
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable(onClick=tab.action).padding(top=7.dp,bottom=4.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.Center
+                ){
+                    Box(contentAlignment=Alignment.Center){
+                        Icon(tab.icon,contentDescription=tab.label,tint=if(active)Color(0xFF3390EC) else Color(0xFF87939D),modifier=Modifier.size(23.dp))
+                        if(tab.key=="chats"){}
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text(tab.label,fontSize=11.sp,fontWeight=if(active)FontWeight.SemiBold else FontWeight.Normal,color=if(active)Color(0xFF3390EC) else Color(0xFF87939D),maxLines=1)
+                }
+            }
+        }
     }
 }
 
