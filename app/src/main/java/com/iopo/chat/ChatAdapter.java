@@ -47,8 +47,6 @@ public final class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.ChatHold
         holder.unread.setText(String.valueOf(chat.unreadCount));
         holder.unread.setVisibility(chat.unreadCount > 0 ? View.VISIBLE : View.GONE);
         holder.itemView.setOnClickListener(v -> {
-            v.animate().scaleX(0.985f).scaleY(0.985f).setDuration(70)
-                    .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(90).start()).start();
             if (listener != null) listener.onChatClick(chat);
         });
     }
