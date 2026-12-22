@@ -88,6 +88,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -1614,33 +1616,80 @@ private fun ChatsView(
             }
             if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color(0xFFB39DDB))
             else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color(0xFFB39DDB))
-            else AndroidView(
-                modifier=Modifier.weight(1f).fillMaxWidth(),
-                factory={context->
-                    LayoutInflater.from(context).inflate(R.layout.view_chat_list,null,false).apply{
-                        val recycler=findViewById<RecyclerView>(R.id.chatRecyclerView)
-                        recycler.layoutManager=LinearLayoutManager(context)
-                        recycler.adapter=ChatAdapter(null)
-                        findViewById<android.view.View>(R.id.newChatButton).setOnClickListener{showNewMenu=true}
-                    }
-                },
-                update={root->
-                    val recycler=root.findViewById<RecyclerView>(R.id.chatRecyclerView)
-                    (recycler.adapter as? ChatAdapter)?.let{adapter->
-                        adapter.setOnChatClickListener{row->visibleChats.firstOrNull{it.id==row.id}?.let(onOpen)}
-                        adapter.submitList(visibleChats.map{chat->
-                        ChatModel(
-                            chat.id,
-                            chat.title,
-                            if(chat.type=="group")"گروه" else "",
-                            "",
-                            0,
-                            chat.type=="group"
-                        )
-                    })
+            else Box(Modifier.weight(1f).fillMaxWidth()) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LazyColumn(
+                        modifier=Modifier.fillMaxSize(),
+                        contentPadding=PaddingValues(bottom=88.dp)
+                    ) {
+                        items(visibleChats,key={it.id}) { chat ->
+                            Column {
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(min=70.dp)
+                                        .clickable { onOpen(chat) }
+                                        .padding(start=11.dp,end=16.dp,top=7.dp,bottom=7.dp),
+                                    verticalAlignment=Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier.size(56.dp).clip(CircleShape)
+                                            .background(Color(0xFFE7F1FA)),
+                                        contentAlignment=Alignment.Center
+                                    ) {
+                                        if (!chat.avatarUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model=chat.avatarUrl,
+                                                contentDescription="تصویر گفتگو",
+                                                modifier=Modifier.fillMaxSize().clip(CircleShape),
+                                                contentScale=androidx.compose.ui.layout.ContentScale.Crop
+                                            )
+                                        } else {
+                                            Text(
+                                                if(chat.type=="group") "👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},
+                                                color=TelegramBlue,
+                                                fontSize=if(chat.type=="group")22.sp else 23.sp,
+                                                fontWeight=FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                    Column(
+                                        Modifier.weight(1f).padding(start=13.dp),
+                                        verticalArrangement=Arrangement.Center
+                                    ) {
+                                        Text(
+                                            chat.title,
+                                            color=Color(0xFF222222),
+                                            fontSize=17.sp,
+                                            fontWeight=FontWeight.SemiBold,
+                                            maxLines=1
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            if(chat.type=="group") "گروه" else "گفتگوی خصوصی",
+                                            color=Color(0xFF707579),
+                                            fontSize=15.sp,
+                                            maxLines=1
+                                        )
+                                    }
+                                }
+                                Divider(
+                                    Modifier.padding(start=80.dp),
+                                    color=Color(0xFFEFEFF0),
+                                    thickness=0.6.dp
+                                )
+                            }
+                        }
                     }
                 }
-            )
+                FloatingActionButton(
+                    onClick={showNewMenu=true},
+                    modifier=Modifier.align(Alignment.BottomEnd).padding(18.dp),
+                    containerColor=TelegramBlue,
+                    contentColor=Color.White
+                ) {
+                    Icon(Icons.Default.AddBox,contentDescription="گفتگوی جدید")
+                }
+            }
             StatusLine(status)
             Divider(color=Color(0xFFE7EBEF),thickness=0.7.dp)
             Row(Modifier.fillMaxWidth().height(62.dp).background(Color.White).navigationBarsPadding(),verticalAlignment=Alignment.CenterVertically){
