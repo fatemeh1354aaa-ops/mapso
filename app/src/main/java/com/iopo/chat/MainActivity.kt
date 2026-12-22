@@ -2222,29 +2222,53 @@ private fun ChatView(
                             }
                         }
                     }
-                        DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp),
-                                horizontalArrangement=Arrangement.SpaceEvenly,
-                                verticalAlignment=Alignment.CenterVertically
-                            ){
-                                listOf("👍","❤️","😂","😮","😢","👏","🔥").forEach{emoji->
-                                    Text(emoji,modifier=Modifier.clip(CircleShape).clickable{menuExpanded=false;onReact(item,emoji)}.padding(7.dp),fontSize=21.sp)
+                        DropdownMenu(
+                            expanded=menuExpanded,
+                            onDismissRequest={menuExpanded=false},
+                            modifier=Modifier.width(244.dp),
+                            containerColor=Color.White,
+                            tonalElevation=5.dp,
+                            shadowElevation=12.dp,
+                            shape=RoundedCornerShape(15.dp)
+                        ){
+                            Column(Modifier.fillMaxWidth().padding(top=5.dp,bottom=5.dp)){
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp),
+                                    horizontalArrangement=Arrangement.SpaceEvenly,
+                                    verticalAlignment=Alignment.CenterVertically
+                                ){
+                                    listOf("👍","❤️","😂","😮","😢","👏","🔥").forEach{emoji->
+                                        Box(
+                                            Modifier.size(32.dp).clip(CircleShape)
+                                                .clickable{menuExpanded=false;onReact(item,emoji)},
+                                            contentAlignment=Alignment.Center
+                                        ){Text(emoji,fontSize=20.sp)}
+                                    }
                                 }
-                            }
-                            if(item.type=="text"&&!item.deleted){
-                                DropdownMenuItem(text={Text("کپی")},onClick={
-                                    menuExpanded=false
-                                    chatContext.getSystemService(android.content.ClipboardManager::class.java)
-                                        ?.setPrimaryClip(android.content.ClipData.newPlainText("message",item.body))
-                                })
-                                DropdownMenuItem(text={Text("ترجمه")},onClick={menuExpanded=false;translatingItem=item;translationError="";translatedText=""})
-                            }
-                            DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
-                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick={menuExpanded=false;forwardingItem=item})
-                            if(item.senderId==myId&&!item.deleted){
-                                DropdownMenuItem(text={Text("ویرایش")},onClick={menuExpanded=false;editing=item;editDraft=item.body})
-                                DropdownMenuItem(text={Text("حذف برای همه")},onClick={menuExpanded=false;onDelete(item)})
+                                Divider(Modifier.padding(horizontal=10.dp),color=Color(0xFFE9EDF0),thickness=.7.dp)
+                                @Composable fun MessageAction(icon:String,label:String,danger:Boolean=false,onClick:()->Unit){
+                                    DropdownMenuItem(
+                                        text={Text(label,fontSize=14.sp,color=if(danger)Color(0xFFE05252) else Color(0xFF263746),fontWeight=FontWeight.Medium)},
+                                        leadingIcon={Text(icon,fontSize=18.sp,color=if(danger)Color(0xFFE05252) else Color(0xFF71808B))},
+                                        onClick=onClick,
+                                        contentPadding=PaddingValues(horizontal=15.dp,vertical=1.dp)
+                                    )
+                                }
+                                if(item.type=="text"&&!item.deleted){
+                                    MessageAction("▢","کپی"){
+                                        menuExpanded=false
+                                        chatContext.getSystemService(android.content.ClipboardManager::class.java)
+                                            ?.setPrimaryClip(android.content.ClipData.newPlainText("message",item.body))
+                                    }
+                                    MessageAction("文","ترجمه"){menuExpanded=false;translatingItem=item;translationError="";translatedText=""}
+                                }
+                                MessageAction("↩","پاسخ"){menuExpanded=false;onReply(item)}
+                                if(item.type=="text"&&!item.deleted)MessageAction("➦","هدایت"){menuExpanded=false;forwardingItem=item}
+                                if(item.senderId==myId&&!item.deleted){
+                                    Divider(Modifier.padding(horizontal=10.dp),color=Color(0xFFE9EDF0),thickness=.7.dp)
+                                    MessageAction("✎","ویرایش"){menuExpanded=false;editing=item;editDraft=item.body}
+                                    MessageAction("⌫","حذف برای همه",true){menuExpanded=false;onDelete(item)}
+                                }
                             }
                         }
                     }
