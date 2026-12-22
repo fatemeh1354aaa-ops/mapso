@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item android:id="@+id/nav_profile" android:icon="@android:drawable/ic_menu_myplaces" android:title="پروفایل" />
+        <item android:id="@+id/nav_chats" android:icon="@android:drawable/sym_action_chat" android:title="گفتگوها" />
+        <item android:id="@+id/nav_contacts" android:icon="@android:drawable/ic_menu_agenda" android:title="مخاطبین" />
+        <item android:id="@+id/nav_calls" android:icon="@android:drawable/ic_menu_call" android:title="تماس‌ها" />
+        <item android:id="@+id/nav_groups" android:icon="@android:drawable/ic_menu_share" android:title="گروه‌ها" />
+        <item android:id="@+id/nav_showcase" android:icon="@android:drawable/ic_menu_compass" android:title="ویترین" />
+        <item android:id="@+id/nav_saved" android:icon="@android:drawable/ic_menu_save" android:title="پیام‌های ذخیره‌شده" />
+        <item android:id="@+id/nav_settings" android:icon="@android:drawable/ic_menu_preferences" android:title="تنظیمات" />
+    </group>
+    <item android:title="بیشتر">
+        <menu>
+            <item android:id="@+id/nav_invite" android:icon="@android:drawable/ic_menu_add" android:title="دعوت از دوستان" />
+            <item android:id="@+id/nav_faq" android:icon="@android:drawable/ic_menu_help" android:title="پرسش‌های متداول" />
+        </menu>
+    </item>
+</menu>
