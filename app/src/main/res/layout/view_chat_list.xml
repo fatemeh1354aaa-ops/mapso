@@ -20,9 +20,9 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="18dp"
         android:background="@drawable/bg_chat_fab"
-        android:contentDescription="گفتگوی جدید"
+        android:contentDescription="پیام جدید"
         android:elevation="8dp"
         android:padding="14dp"
-        android:src="@android:drawable/ic_input_add"
+        android:src="@android:drawable/ic_menu_edit"
         android:tint="@color/white" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
