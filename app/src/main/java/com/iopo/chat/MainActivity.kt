@@ -260,7 +260,7 @@ class MainActivity:ComponentActivity(){
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
-                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::openLocationMessage,replyTarget,
+                            ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::resolveAttachmentUrl,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,::cancelVoiceRecording,
                             reactionSummaries,::scheduleCurrentMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
@@ -1136,6 +1136,16 @@ class MainActivity:ComponentActivity(){
         }catch(e:Exception){status=e.message?:"پاک‌کردن حافظه موقت ناموفق بود"}
     }
 
+    private fun resolveAttachmentUrl(item:IopoMessage,callback:(String?)->Unit){
+        val current=session
+        val path=item.attachmentPath
+        if(current==null||path.isNullOrBlank()){callback(null);return}
+        worker.execute{
+            val result=try{api.signedAttachmentUrl(current,path)}catch(_:Exception){null}
+            runOnUiThread{callback(result)}
+        }
+    }
+
     private fun openAttachment(item:IopoMessage){
         val s=session?:return
         val path=item.attachmentPath?:return
@@ -1850,7 +1860,7 @@ private fun ProfileEditView(
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,presence:IopoPresence?,
     onBack:()->Unit,onSend:(String,Boolean)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
-    onUpload:(Uri,String)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,
+    onUpload:(Uri,String)->Unit,onShareLocation:()->Unit,onOpenAttachment:(IopoMessage)->Unit,onDownloadAttachment:(IopoMessage)->Unit,onResolveAttachmentUrl:(IopoMessage,(String?)->Unit)->Unit,
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,onCancelRecording:()->Unit,
     reactionSummaries:Map<String,String>,onSchedule:(String,String,Boolean)->Unit,
@@ -1859,6 +1869,12 @@ private fun ChatView(
     onReact:(IopoMessage,String)->Unit,onCreateInvite:()->Unit,onUpdateGroupDescription:(String)->Unit
 ){
     var draft by remember{mutableStateOf("")}
+    var attachmentPreviewUrls by remember(chat.id){mutableStateOf<Map<String,String>>(emptyMap())}
+    LaunchedEffect(items){
+        items.filter{!it.deleted && it.type in listOf("image","video") && !it.attachmentPath.isNullOrBlank()}.forEach{message->
+            if(!attachmentPreviewUrls.containsKey(message.id))onResolveAttachmentUrl(message){url->if(url!=null)attachmentPreviewUrls=attachmentPreviewUrls+(message.id to url)}
+        }
+    }
     var chatMenu by remember{mutableStateOf(false)}
     var memberDialog by remember{mutableStateOf(false)}
     var groupDialog by remember{mutableStateOf(false)}
@@ -1987,10 +2003,41 @@ private fun ChatView(
                                     TextButton(onClick={onOpenLocation(item)}){Text("نمایش روی نقشه")}
                                 }
                                 item.type in listOf("image","video","audio","file") -> {
-                                    Text(when(item.type){"image"->"🖼 تصویر";"video"->"🎬 ویدیو";"audio"->"🎵 موسیقی / صدا";else->"📎 فایل"},fontWeight=FontWeight.Bold)
-                                    if(item.type!="audio")Text(item.body,fontSize=12.sp,color=Color.Gray)
-                                    else Text("پیام صوتی",fontSize=12.sp,color=Color.Gray)
-                                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={onOpenAttachment(item)}){Text(if(item.type=="audio")"پخش ویس" else "بازکردن")};TextButton(onClick={onDownloadAttachment(item)}){Text("دانلود")}}
+                                    when(item.type){
+                                        "image" -> {
+                                            val imageUrl=attachmentPreviewUrls[item.id]
+                                            Box(Modifier.widthIn(max=270.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE9EEF2)).clickable{onOpenAttachment(item)}){
+                                                if(imageUrl!=null)AsyncImage(model=imageUrl,contentDescription=item.body,modifier=Modifier.fillMaxWidth().heightIn(min=110.dp,max=280.dp),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                                else Box(Modifier.fillMaxWidth().height(150.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=TelegramBlue,modifier=Modifier.size(25.dp),strokeWidth=2.dp)}
+                                            }
+                                            if(item.body.isNotBlank())Text(item.body,fontSize=14.sp,modifier=Modifier.padding(top=5.dp))
+                                        }
+                                        "video" -> {
+                                            val videoUrl=attachmentPreviewUrls[item.id]
+                                            Box(Modifier.widthIn(max=270.dp).height(160.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF202A33)).clickable{onOpenAttachment(item)},contentAlignment=Alignment.Center){
+                                                if(videoUrl!=null)AsyncImage(model=videoUrl,contentDescription=item.body,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop,alpha=.72f)
+                                                Icon(Icons.Filled.PlayArrow,"پخش ویدیو",tint=Color.White,modifier=Modifier.size(52.dp))
+                                            }
+                                            if(item.body.isNotBlank())Text(item.body,fontSize=14.sp,modifier=Modifier.padding(top=5.dp))
+                                        }
+                                        "audio" -> {
+                                            Row(Modifier.fillMaxWidth().clickable{onOpenAttachment(item)}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                                Surface(shape=CircleShape,color=TelegramBlue,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Filled.PlayArrow,"پخش صدا",tint=Color.White)}}
+                                                Column(Modifier.weight(1f)){
+                                                    Text(if(item.mimeType?.startsWith("audio/")==true)"پیام صوتی" else "فایل صوتی",fontWeight=FontWeight.SemiBold,fontSize=14.sp)
+                                                    Text("برای پخش لمس کن",fontSize=11.sp,color=Color.Gray)
+                                                }
+                                            }
+                                            if(item.body.isNotBlank())Text(item.body,fontSize=13.sp)
+                                        }
+                                        else -> {
+                                            Row(Modifier.fillMaxWidth().clickable{onOpenAttachment(item)}.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                                Surface(shape=RoundedCornerShape(10.dp),color=TelegramBlue.copy(alpha=.12f),modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Icon(Icons.Default.InsertDriveFile,"فایل",tint=TelegramBlue)}}
+                                                Column(Modifier.weight(1f)){Text(item.body,fontWeight=FontWeight.Medium,fontSize=14.sp);Text(item.mimeType?: "فایل",fontSize=11.sp,color=Color.Gray)}
+                                                Icon(Icons.Default.Download,"دانلود",tint=TelegramBlue,modifier=Modifier.clickable{onDownloadAttachment(item)})
+                                            }
+                                        }
+                                    }
                                 }
                                 else -> {
                                     Text(item.body,modifier=Modifier.combinedClickable(onClick={},onLongClick={menuExpanded=true}),fontSize=15.sp,lineHeight=20.sp)
