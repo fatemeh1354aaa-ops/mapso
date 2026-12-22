@@ -1804,6 +1804,8 @@ private fun ChatView(
     var pendingAttachment by remember{mutableStateOf<Uri?>(null)}
     var attachmentCaption by remember{mutableStateOf("")}
     var voiceLocked by remember{mutableStateOf(false)}
+    val latestRecording by rememberUpdatedState(isRecording)
+    val latestVoiceLocked by rememberUpdatedState(voiceLocked)
     var voiceDragX by remember{mutableFloatStateOf(0f)}
     var voiceDragY by remember{mutableFloatStateOf(0f)}
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){pendingAttachment=uri;attachmentCaption=""}}
@@ -1996,13 +1998,13 @@ private fun ChatView(
                 IconButton(
                     onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else if(voiceLocked){onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}},
                     enabled=!busy,
-                    modifier=Modifier.size(50.dp).pointerInput(draft,isRecording,voiceLocked,busy){
+                    modifier=Modifier.size(50.dp).pointerInput(draft,busy){
                         detectDragGesturesAfterLongPress(
                             onDragStart={
                                 if(!busy&&draft.isBlank()&&!isRecording){voiceLocked=false;voiceDragX=0f;voiceDragY=0f;onToggleRecording()}
                             },
                             onDragEnd={
-                                if(isRecording&&!voiceLocked){
+                                if(latestRecording&&!latestVoiceLocked){
                                     if(voiceDragX < -90f)onCancelRecording()
                                     else if(voiceDragX > 90f)onToggleRecording()
                                     else onToggleRecording()
@@ -2010,7 +2012,7 @@ private fun ChatView(
                                 voiceDragX=0f;voiceDragY=0f
                             },
                             onDragCancel={
-                                if(isRecording&&!voiceLocked)onCancelRecording()
+                                if(latestRecording&&!latestVoiceLocked)onCancelRecording()
                                 voiceDragX=0f;voiceDragY=0f
                             },
                             onDrag={change,amount->
