@@ -1908,6 +1908,7 @@ private fun GroupDirectoryView(
                         }
                     }
                 }
+                }
             }
         }
         StatusLine(status)
@@ -2113,6 +2114,13 @@ private fun ChatView(
                     animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMedium),
                     label="messageBubbleScale"
                 )
+                AnimatedVisibility(
+                    visible=true,
+                    enter=fadeIn(tween(180))+slideInHorizontally(
+                        animationSpec=tween(220),
+                        initialOffsetX={fullWidth->if(item.senderId==myId) fullWidth/7 else -fullWidth/7}
+                    )
+                ){
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp).animateItem(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Box {
                     Surface(
@@ -2283,6 +2291,7 @@ private fun ChatView(
         ){
             Column(
                 Modifier.fillMaxWidth()
+                    .animateContentSize(animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMediumLow))
                     .padding(start=5.dp,end=5.dp,top=5.dp,bottom=4.dp)
             ){
                 if(replyTarget!=null){
