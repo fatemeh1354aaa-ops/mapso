@@ -22,6 +22,7 @@ import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,6 +74,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
@@ -188,6 +191,17 @@ class MainActivity:ComponentActivity(){
             val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
             MaterialTheme(colorScheme=scheme){
                 Surface(Modifier.fillMaxSize(),color=if(appSettings.darkMode)Color(0xFF17131F) else Color(0xFFF8F7FA)){
+                    BackHandler(enabled=menuScreen||settingsScreen||notificationsScreen||groupsScreen||showcaseScreen||profileScreen||active!=null){
+                        when{
+                            menuScreen -> menuScreen=false
+                            settingsScreen -> settingsScreen=false
+                            notificationsScreen -> notificationsScreen=false
+                            groupsScreen -> groupsScreen=false
+                            showcaseScreen -> {showcaseScreen=false;selectedShowcasePost=null;showcaseComments=emptyList()}
+                            profileScreen -> profileScreen=false
+                            active!=null -> {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""}
+                        }
+                    }
                     when{
                         callScreen && callManager!=null -> CallView(
                             callManager!!,activeCallType=="video",callStatus,micEnabled,cameraEnabled,speakerEnabled,
@@ -202,10 +216,13 @@ class MainActivity:ComponentActivity(){
                             Button(onClick=::startAnonymousSession,enabled=!busy){Text("تلاش دوباره")}
                         }
                         !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})
+                        settingsScreen -> Column(Modifier.fillMaxSize()){
+                            Box(Modifier.weight(1f).fillMaxWidth()){SettingsView(appSettings,status,busy,profilePhone,session?.email.orEmpty(),session?.emailVerified==true,session?.pendingEmail.orEmpty(),deviceSessions,localDeviceId,activeDeviceIsPrimary,::loadDeviceSessions,::revokeDevice,::updateSettings,::updatePhone,::updateEmail,::resendEmailVerification,::revokeOtherSessions,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})}
+                            VlaBottomBar("settings",{settingsScreen=false},{settingsScreen=false;showcaseScreen=true;loadShowcase()},{})
+                        }
                         notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
                         groupsScreen -> GroupDirectoryView(publicDirectory,busy,status,::joinDirectoryGroup,{groupsScreen=false})
-                        showcaseScreen -> ShowcaseView(showcaseItems,status,busy,::publishShowcaseItem,::toggleShowcaseLike,::toggleShowcaseSaved,::deleteShowcasePost,::openShowcaseComments,selectedShowcasePost,showcaseComments,::addShowcaseComment,{showcaseScreen=false;showcaseItems=emptyList();selectedShowcasePost=null;showcaseComments=emptyList()},{selectedShowcasePost=null;showcaseComments=emptyList()},session?.userId.orEmpty())
+                        showcaseScreen -> ShowcaseView(showcaseItems,status,busy,::publishShowcaseItem,::toggleShowcaseLike,::toggleShowcaseSaved,::deleteShowcasePost,::openShowcaseComments,selectedShowcasePost,showcaseComments,::addShowcaseComment,{showcaseScreen=false;showcaseItems=emptyList();selectedShowcasePost=null;showcaseComments=emptyList()},{selectedShowcasePost=null;showcaseComments=emptyList()},session?.userId.orEmpty(),{showcaseScreen=false},{showcaseScreen=false;settingsScreen=true})
                         profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
                         active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
@@ -1427,7 +1444,6 @@ private fun ChatsView(
                         Text("ارتباط ساده، امن و دونفره",color=Color.White.copy(alpha=.82f),fontSize=12.sp)
                     }
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        TextButton(onClick=onShowcase){Text("ویترین",color=Color.White)}
                         TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
                         TextButton(onClick=onMenu){Text("☰",color=Color.White,fontSize=22.sp)}
                     }
@@ -1486,7 +1502,7 @@ private fun ChatsView(
                 }
             }
             StatusLine(status)
-            TextButton(onClick=onLogout,modifier=Modifier.align(Alignment.End)){Text("خروج از حساب")}
+            VlaBottomBar("chats",{},onShowcase,onSettings)
         }
         FloatingActionButton(onClick={showCreateGroup=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),containerColor=Purple,contentColor=Color.White){
             Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
@@ -2365,7 +2381,16 @@ private fun CenterText(text:String){
 
 
 @Composable
-private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean,onPublish:(String,String,Uri?)->Unit,onLike:(IopoShowcasePost)->Unit,onSave:(IopoShowcasePost)->Unit,onDelete:(IopoShowcasePost)->Unit,onComments:(IopoShowcasePost)->Unit,selected:String?,comments:List<IopoShowcaseComment>,onAddComment:(String,String?)->Unit,onBack:()->Unit,onCloseComments:()->Unit,myUserId:String){
+private fun VlaBottomBar(selected:String,onChats:()->Unit,onShowcase:()->Unit,onSettings:()->Unit){
+    NavigationBar(containerColor=Color.White,contentColor=Purple){
+        NavigationBarItem(selected=selected=="chats",onClick=onChats,icon={Icon(Icons.Default.Chat,"گفتگوها")},label={Text("چت‌ها")})
+        NavigationBarItem(selected=selected=="showcase",onClick=onShowcase,icon={Icon(Icons.Default.VideoLibrary,"ویترین")},label={Text("ویترین")})
+        NavigationBarItem(selected=selected=="settings",onClick=onSettings,icon={Icon(Icons.Default.Person,"تنظیمات")},label={Text("تنظیمات")})
+    }
+}
+
+@Composable
+private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean,onPublish:(String,String,Uri?)->Unit,onLike:(IopoShowcasePost)->Unit,onSave:(IopoShowcasePost)->Unit,onDelete:(IopoShowcasePost)->Unit,onComments:(IopoShowcasePost)->Unit,selected:String?,comments:List<IopoShowcaseComment>,onAddComment:(String,String?)->Unit,onBack:()->Unit,onCloseComments:()->Unit,myUserId:String,onChats:()->Unit,onSettings:()->Unit){
  var compose by remember{mutableStateOf(false)};var menuPost by remember{mutableStateOf<String?>(null)};var activeStory by remember{mutableStateOf<IopoShowcasePost?>(null)};var replyTo by remember{mutableStateOf<String?>(null)};var type by remember{mutableStateOf("post")};var body by remember{mutableStateOf("")};var picked by remember{mutableStateOf<Uri?>(null)};var draft by remember{mutableStateOf("")}
  val imagePicker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){picked=it}
  val videoPicker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){picked=it}
@@ -2374,7 +2399,7 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
   Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Text("vlachat",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=Purple);Spacer(Modifier.weight(1f));IconButton(onClick={compose=true}){Icon(Icons.Default.AddBox,"انتشار")}}
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)){
    Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable{compose=true}){Box(Modifier.size(70.dp).border(2.dp,Color.LightGray,CircleShape),contentAlignment=Alignment.Center){Text("＋",fontSize=28.sp,color=Purple)};Text("داستان شما",fontSize=11.sp)}
-   posts.filter{it.type=="story"}.forEach{p->Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable{activeStory=p}){Box(Modifier.size(70.dp).border(3.dp,Brush.sweepGradient(listOf(Purple,Color.Magenta,Color.Yellow,Purple)),CircleShape).padding(4.dp),contentAlignment=Alignment.Center){if(p.avatarUrl!=null)coil.compose.AsyncImage(p.avatarUrl,null,Modifier.fillMaxSize().clip(CircleShape))else Text(p.username.take(1),color=Purple)};Text(p.username.take(10),fontSize=11.sp)}}
+   posts.filter{it.type=="story"}.forEach{p->Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable{activeStory=p}){Box(Modifier.size(70.dp).border(3.dp,Brush.sweepGradient(listOf(Purple,Color.Magenta,Color.Yellow,Purple)),CircleShape).padding(4.dp),contentAlignment=Alignment.Center){if(p.mediaUrl!=null)coil.compose.AsyncImage(p.mediaUrl,null,Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Box(Modifier.fillMaxSize().background(Pale,CircleShape),contentAlignment=Alignment.Center){Text(p.username.take(1),color=Purple)}};Text(p.username.take(10),fontSize=11.sp)}}
   }
   Divider()
   LazyColumn(Modifier.weight(1f)){items(posts.filter{it.type=="post"},key={it.id}){p->
@@ -2391,13 +2416,36 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
     Text("دیدن "+p.commentCount+" دیدگاه",Modifier.clickable{onComments(p)}.padding(14.dp),fontSize=12.sp,color=Color.Gray);Divider()
    }
   }}
-  Row(Modifier.fillMaxWidth().border(0.5.dp,Color.LightGray).padding(10.dp),horizontalArrangement=Arrangement.SpaceEvenly){Icon(Icons.Default.Home,"خانه");Icon(Icons.Default.Search,"جست‌وجو");Icon(Icons.Default.AddCircleOutline,"انتشار",Modifier.clickable{compose=true});Icon(Icons.Default.VideoLibrary,"ویدیو");Icon(Icons.Default.Person,"پروفایل")}
+  VlaBottomBar("showcase",onChats,{compose=true},onSettings)
   StatusLine(status)
  }
  if(compose)AlertDialog(onDismissRequest={compose=false},title={Text("انتشار در ویترین")},text={Column{Row{FilterChip(type=="post",{type="post"},{Text("پست")});FilterChip(type=="story",{type="story"},{Text("استوری")})};OutlinedTextField(body,{body=it},label={Text("متن یا کپشن")});Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={imagePicker.launch("image/*")}){Text("انتخاب عکس")};OutlinedButton(onClick={videoPicker.launch("video/*")}){Text("انتخاب ویدیو")}}
             if(picked!=null)Text("رسانه انتخاب شد.",fontSize=12.sp,color=Purple)}},confirmButton={TextButton(enabled=(body.isNotBlank()||picked!=null)&&!busy,onClick={onPublish(type,body,picked);compose=false;body="";picked=null}){Text("انتشار")}},dismissButton={TextButton(onClick={compose=false}){Text("لغو")}})
  if(selected!=null)AlertDialog(onDismissRequest=onCloseComments,title={Text("دیدگاه‌ها")},text={Column(Modifier.heightIn(max=420.dp)){LazyColumn(Modifier.weight(1f,false)){items(comments,key={it.id}){c->Column(Modifier.padding(vertical=5.dp)){Text(c.username,fontWeight=FontWeight.Bold);if(c.replyToId!=null)Text("پاسخ به دیدگاه",fontSize=10.sp,color=Purple);Text(c.body);TextButton(onClick={replyTo=c.id}){Text("پاسخ",fontSize=11.sp)}}}};if(replyTo!=null)Row(verticalAlignment=Alignment.CenterVertically){Text("در حال پاسخ به دیدگاه",Modifier.weight(1f),fontSize=11.sp,color=Purple);TextButton(onClick={replyTo=null}){Text("لغو")}}
             OutlinedTextField(draft,{draft=it},placeholder={Text("دیدگاهت را بنویس...")})}},confirmButton={TextButton(enabled=draft.isNotBlank()&&!busy,onClick={onAddComment(draft,replyTo);draft="";replyTo=null}){Text("ارسال")}},dismissButton={TextButton(onClick={onCloseComments;draft="";replyTo=null}){Text("بستن")}})
-    if(activeStory!=null){val story=activeStory!!;AlertDialog(onDismissRequest={activeStory=null},title={Text(story.username)},text={Column{if(story.mediaUrl!=null){if(story.mediaPath?.substringAfterLast(".")?.lowercase() in listOf("mp4","webm"))androidx.compose.ui.viewinterop.AndroidView(factory={ctx->android.widget.VideoView(ctx).apply{setVideoURI(Uri.parse(story.mediaUrl));setOnPreparedListener{it.isLooping=true;start()}}},modifier=Modifier.fillMaxWidth().height(360.dp))else coil.compose.AsyncImage(story.mediaUrl,null,Modifier.fillMaxWidth().height(360.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)};Text(story.body,Modifier.padding(top=8.dp))}},confirmButton={TextButton(onClick={activeStory=null}){Text("بستن")}})}
+    BackHandler(enabled=activeStory!=null||compose||selected!=null){
+        when{activeStory!=null->activeStory=null;compose->compose=false;selected!=null->onCloseComments()}
+    }
+    if(activeStory!=null){
+        val story=activeStory!!
+        Dialog(onDismissRequest={activeStory=null},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
+            Box(Modifier.fillMaxSize().background(Color.Black)){
+                if(story.mediaUrl!=null){
+                    if(story.mediaPath?.substringAfterLast(".")?.lowercase() in listOf("mp4","webm"))
+                        androidx.compose.ui.viewinterop.AndroidView(factory={ctx->android.widget.VideoView(ctx).apply{setVideoURI(Uri.parse(story.mediaUrl));setOnPreparedListener{it.isLooping=true;start()}}},modifier=Modifier.fillMaxSize())
+                    else coil.compose.AsyncImage(story.mediaUrl,null,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                }else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Purple,Color(0xFF291A40)))),contentAlignment=Alignment.Center){Text(story.body,color=Color.White,fontSize=28.sp,textAlign=TextAlign.Center,modifier=Modifier.padding(28.dp))}
+                Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.65f),Color.Transparent))).padding(horizontal=14.dp, vertical=18.dp)){
+                    LinearProgressIndicator(progress={1f},modifier=Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(8.dp)),color=Color.White,trackColor=Color.White.copy(alpha=.3f))
+                    Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(story.username,color=Color.White,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                        IconButton(onClick={activeStory=null}){Icon(Icons.Default.Close,"بستن استوری",tint=Color.White)}
+                    }
+                }
+                if(story.body.isNotBlank())Text(story.body,color=Color.White,fontSize=16.sp,modifier=Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha=.4f)).padding(18.dp))
+                Box(Modifier.fillMaxSize().clickable{activeStory=null})
+            }
+        }
+    }
 
 }
