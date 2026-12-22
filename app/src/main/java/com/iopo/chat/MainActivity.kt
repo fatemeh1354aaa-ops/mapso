@@ -36,6 +36,7 @@ import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -88,20 +89,26 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.concurrent.Executors
 import java.io.File
 
-private val Purple=Color(0xFF3390EC)
-private val Pale=Color(0xFFE7F1FA)
-private val TgHeader=Color(0xFF517DA2)
-private val TgChatBg=Color(0xFFE6EBEF)
-private val TgOutgoing=Color(0xFFE1FFC7)
+private val Purple=Color(0xFF6A1B9A)
+private val PurpleDark=Color(0xFF4A148C)
+private val PurpleLight=Color(0xFFE1BEE7)
+private val PurpleBg=Color(0xFFF3E5F5)
+private val PurpleAccent=Color(0xFF9C27B0)
+private val Pale=PurpleLight
+private val TgHeader=Purple
+private val TgChatBg=PurpleBg
+private val TgOutgoing=Color(0xFFEADCF0)
 private val TgIncoming=Color(0xFFFFFFFF)
 
 class MainActivity:ComponentActivity(){
@@ -1816,6 +1823,27 @@ private fun MenuEntry(emoji:String,title:String,subtitle:String,enabled:Boolean=
     }
 }
 @Composable
+@Composable
+private fun AudioWaveform(isRecording:Boolean, modifier:Modifier=Modifier){
+    var phase by remember{mutableFloatStateOf(0f)}
+    LaunchedEffect(isRecording){
+        while(isRecording){ phase+=0.42f; delay(80) }
+    }
+    Canvas(modifier){
+        if(!isRecording)return@Canvas
+        val count=25
+        val spacing=size.width/count
+        val center=size.height/2f
+        for(i in 0 until count){
+            val wave=(kotlin.math.sin(i*0.62f+phase)*0.5f+0.5f).toFloat()
+            val pulse=(kotlin.math.sin(phase*1.7f+i*0.31f)*0.5f+0.5f).toFloat()
+            val barHeight=(size.height*(0.18f+0.68f*wave*pulse)).coerceAtLeast(4f)
+            val x=spacing*(i+0.5f)
+            drawLine(PurpleAccent,androidx.compose.ui.geometry.Offset(x,center-barHeight/2f),androidx.compose.ui.geometry.Offset(x,center+barHeight/2f),strokeWidth=5f,cap=StrokeCap.Round)
+        }
+    }
+}
+
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,presence:IopoPresence?,
     onBack:()->Unit,onSend:(String,Boolean)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
@@ -1992,7 +2020,7 @@ private fun ChatView(
                 TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
             }
         }
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=8.dp, vertical=5.dp)){
+        Column(Modifier.fillMaxWidth().background(Color.White).border(width=1.dp,color=PurpleLight.copy(alpha=.7f)).padding(horizontal=8.dp, vertical=5.dp)){
             if(pendingAttachment!=null){
                 Surface(Modifier.fillMaxWidth().padding(bottom=6.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant){
                     Column(Modifier.padding(10.dp)){
@@ -2015,9 +2043,10 @@ private fun ChatView(
             }
             if(isRecording){
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text(if(voiceLocked)"ضبط قفل شده؛ برای ارسال لمس کن" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط؛ برای قفل به بالا بکش",Modifier.weight(1f),color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else Purple,fontSize=12.sp)
-                    TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو")}
-                    if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال")}
+                    Text(if(voiceLocked)"ضبط قفل شده؛ برای ارسال لمس کن" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط؛ برای قفل به بالا بکش",color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else Purple,fontSize=12.sp)
+                    AudioWaveform(true,Modifier.weight(1f).height(34.dp).padding(horizontal=8.dp))
+                    TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو",color=Purple)}
+                    if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال",color=Purple)}
                 }
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
