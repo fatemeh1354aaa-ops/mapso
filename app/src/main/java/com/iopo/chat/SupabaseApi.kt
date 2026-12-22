@@ -16,7 +16,7 @@ data class IopoChatFolder(val id:String,val name:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String,val online:Boolean=false)
 data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false)
-data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false,val batterySaver:Boolean=false,val chatFoldersEnabled:Boolean=true,val autoDownload:Boolean=false,val chatWallpaper:String="purple")
+data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false,val batterySaver:Boolean=false,val chatFoldersEnabled:Boolean=true,val autoDownload:Boolean=false,val chatWallpaper:String="white")
 data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
 data class IopoDeviceSession(val deviceId:String,val deviceName:String,val createdAt:String,val lastSeenAt:String,val isPrimary:Boolean)
 data class IopoPresence(val online:Boolean,val lastSeenAt:String?)
@@ -226,6 +226,8 @@ class SupabaseApi {
         val targetId=target.getString("id")
         if(targetId==s.userId) error("نمی‌توانی با حساب خودت گفتگو بسازی.")
         val title=target.optString("display_name").ifBlank{"گفتگوی خصوصی"}
+        val existing=chats(s).firstOrNull{chat->chat.type=="direct"&&targetId in chatMemberIds(s,chat.id)}
+        if(existing!=null)return existing.copy(title=title)
         val row=JSONArray(call("POST","/rest/v1/chats?select=id,title,chat_type",s.accessToken,
             JSONObject().put("chat_type","direct").put("created_by",s.userId).put("title",title).put("visibility","private"),
             "return=representation")).getJSONObject(0)
@@ -350,7 +352,7 @@ class SupabaseApi {
             fresh.optBoolean("notify_messages",true),fresh.optBoolean("notify_calls",true),
             p.optJSONObject(0)?.optString("phone_visibility")=="contacts",
             fresh.optBoolean("battery_saver",false),fresh.optBoolean("chat_folders_enabled",true),
-            fresh.optBoolean("auto_download",false),fresh.optString("chat_wallpaper","purple"))
+            fresh.optBoolean("auto_download",false),if(fresh.optString("chat_wallpaper","white")=="purple")"white" else fresh.optString("chat_wallpaper","white"))
     }
 
     fun saveSettings(s:IopoSession,settings:IopoSettings){
@@ -656,7 +658,8 @@ class SupabaseApi {
 
     fun publishShowcase(s:IopoSession,type:String,body:String,mediaPath:String?=null){
         require(type=="story"||type=="post")
-        val row=JSONObject().put("user_id",s.userId).put("item_type",type).put("body",body.trim())
+        val cleanBody=body.trim().ifBlank{if(mediaPath!=null)" " else error("متن یا رسانه برای انتشار لازم است.")}
+        val row=JSONObject().put("user_id",s.userId).put("item_type",type).put("body",cleanBody)
         if(mediaPath!=null)row.put("media_path",mediaPath)
         if(type=="story")row.put("expires_at",java.time.Instant.now().plusSeconds(24*60*60).toString())
         call("POST","/rest/v1/showcase_items",s.accessToken,row,"return=minimal")
