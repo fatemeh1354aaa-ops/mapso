@@ -617,11 +617,9 @@ class MainActivity:ComponentActivity(){
         worker.execute{
             val reply=replyTarget
             try{
-                if(chat.type=="direct"){
-                    val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}
-                    if(peer!=null&&api.isBlocked(s,peer))error("این کاربر را مسدود کرده‌ای؛ ابتدا رفع مسدودی کن.")
-                }
-                val sent=api.send(s,chat.id,text.trim(),reply?.id,silent)
+                // The messages INSERT RLS policy checks membership and both block directions.
+                // Avoid two extra REST round-trips before every direct message.
+                val sent=api.send(s,chat.id,text.trim(),reply?.id,silent).copy(replyBody=reply?.body)
                 runOnUiThread{if(active?.id==chat.id)messages=messages+sent;replyTarget=null;busy=false;status=if(silent)"پیام بی‌صدا ارسال شد." else ""}
             }
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ارسال پیام ناموفق بود"}}
