@@ -1,5 +1,9 @@
 package com.iopo.chat
 
+import android.Manifest
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
 import android.media.MediaRecorder
 import android.app.DownloadManager
 import android.location.Location
@@ -1665,7 +1669,7 @@ private fun ChatView(
             }else{
                 Column(Modifier.weight(1f)){
                     Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp)
-                    if(chat.type=="group")Text("👥 ${groupMemberItems.size} عضو  ·  🟢 ${groupMemberItems.count{it.online}} آنلاین",color=Color.White.copy(alpha=.84f),fontSize=10.sp)
+                    if(chat.type=="group")Text("👥 ${groupMembers.size} عضو  ·  🟢 ${groupMembers.count{it.online}} آنلاین",color=Color.White.copy(alpha=.84f),fontSize=10.sp)
                     if(chat.type=="direct")Text(when{
                         presence==null -> "در حال بررسی وضعیت…"
                         presence.online -> "آنلاین"
