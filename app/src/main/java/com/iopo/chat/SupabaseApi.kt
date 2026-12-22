@@ -469,4 +469,58 @@ class SupabaseApi {
             JSONObject().put("reporter_id",s.userId).put("target_user_id",targetId)
                 .put("reason",reason.trim()).put("details",details.trim().take(1000)),"return=minimal")
     }
+
+    fun setReaction(s:IopoSession,messageId:String,emoji:String){
+        require(emoji in listOf("👍","❤️","😂","😮","😢","👏","🔥"))
+        val id=URLEncoder.encode("eq.$messageId","UTF-8")
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        val existing=JSONArray(call("GET","/rest/v1/message_reactions?select=message_id&message_id=$id&user_id=$uid&limit=1",s.accessToken))
+        if(existing.length()>0){
+            call("PATCH","/rest/v1/message_reactions?message_id=$id&user_id=$uid",s.accessToken,JSONObject().put("reaction",emoji),"return=minimal")
+        }else{
+            call("POST","/rest/v1/message_reactions",s.accessToken,JSONObject().put("message_id",messageId).put("user_id",s.userId).put("reaction",emoji),"return=minimal")
+        }
+    }
+
+    fun createGroupInvite(s:IopoSession,chatId:String):String{
+        val token=java.util.UUID.randomUUID().toString().replace("-","")+java.util.UUID.randomUUID().toString().replace("-","")
+        val hash=java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+        call("POST","/rest/v1/group_invites",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("created_by",s.userId).put("token_hash",hash),"return=minimal")
+        return "vlachat://group-invite?token=$token"
+    }
+
+    fun acceptGroupInvite(s:IopoSession,token:String):String{
+        require(token.matches(Regex("^[a-fA-F0-9]{40,80}$"))){"لینک دعوت معتبر نیست."}
+        return JSONObject(call("POST","/rest/v1/rpc/accept_group_invite",s.accessToken,JSONObject().put("p_token",token))).optString("accept_group_invite")
+            .ifBlank{ JSONArray(call("POST","/rest/v1/rpc/accept_group_invite",s.accessToken,JSONObject().put("p_token",token))).optString(0) }
+    }
+
+    fun createFolder(s:IopoSession,name:String):String{
+        val row=JSONArray(call("POST","/rest/v1/chat_folders?select=id",s.accessToken,JSONObject().put("user_id",s.userId).put("name",name.trim()),"return=representation"))
+        return row.getJSONObject(0).getString("id")
+    }
+
+    fun addChatToFolder(s:IopoSession,folderId:String,chatId:String){
+        call("POST","/rest/v1/chat_folder_members?on_conflict=folder_id,chat_id",s.accessToken,
+            JSONObject().put("folder_id",folderId).put("chat_id",chatId).put("user_id",s.userId),"resolution=merge-duplicates,return=minimal")
+    }
+
+    fun scheduleMessage(s:IopoSession,chatId:String,body:String,sendAt:String,silent:Boolean){
+        call("POST","/rest/v1/scheduled_messages",s.accessToken,
+            JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body.trim()).put("send_at",sendAt).put("silent",silent),"return=minimal")
+    }
+
+    fun publishShowcase(s:IopoSession,type:String,body:String){
+        require(type=="story"||type=="post")
+        val row=JSONObject().put("user_id",s.userId).put("item_type",type).put("body",body.trim())
+        if(type=="story")row.put("expires_at",java.time.Instant.now().plusSeconds(24*60*60).toString())
+        call("POST","/rest/v1/showcase_items",s.accessToken,row,"return=minimal")
+    }
+
+    fun showcase(s:IopoSession):List<String>{
+        val rows=JSONArray(call("GET","/rest/v1/showcase_items?select=item_type,body,created_at&order=created_at.desc&limit=100",s.accessToken))
+        return (0 until rows.length()).map{val x=rows.getJSONObject(it);"${x.optString("item_type")}: ${x.optString("body")}"}
+    }
+
 }
