@@ -110,12 +110,12 @@ import java.io.File
 private val Purple=Color(0xFF6A1B9A)
 private val PurpleDark=Color(0xFF4A148C)
 private val PurpleLight=Color(0xFFE1BEE7)
-private val PurpleBg=Color(0xFFF3E5F5)
+private val PurpleBg=Color.White
 private val PurpleAccent=Color(0xFF9C27B0)
 private val Pale=PurpleLight
-private val TgHeader=Purple
-private val TgChatBg=PurpleBg
-private val TgOutgoing=Color(0xFFEADCF0)
+private val TgHeader=Color.White
+private val TgChatBg=Color.White
+private val TgOutgoing=Color(0xFFEAF2FB)
 private val TgIncoming=Color(0xFFFFFFFF)
 
 class MainActivity:ComponentActivity(){
@@ -223,7 +223,7 @@ class MainActivity:ComponentActivity(){
         setContent{
             val scheme=if(appSettings.darkMode) darkColorScheme(primary=Purple) else lightColorScheme(primary=Purple)
             MaterialTheme(colorScheme=scheme){
-                Surface(Modifier.fillMaxSize(),color=if(appSettings.darkMode)Color(0xFF17131F) else Color(0xFFF5EFFA)){
+                Surface(Modifier.fillMaxSize(),color=if(appSettings.darkMode)Color(0xFF17131F) else Color.White){
                     BackHandler(enabled=menuScreen||settingsScreen||notificationsScreen||groupsScreen||showcaseScreen||profileScreen||active!=null){
                         when{
                             menuScreen -> menuScreen=false
@@ -1547,7 +1547,7 @@ private fun ChatsView(
         else->if(activeCustomFolder!=null)chats.filter{it.id in (folderMemberships[activeCustomFolder.id]?:emptySet())} else chats
     }
     Box(Modifier.fillMaxSize()){
-        Column(Modifier.fillMaxSize().background(Color(0xFF0F071C))){
+        Column(Modifier.fillMaxSize().background(Color.White)){
             AndroidView(
                 modifier=Modifier.fillMaxWidth().height(60.dp),
                 factory={context->
@@ -1561,7 +1561,7 @@ private fun ChatsView(
                     }
                 }
             )
-            if(connectionLabel.isNotBlank())Text(connectionLabel,Modifier.fillMaxWidth().background(Color(0xFF1A0D2E)).padding(start=14.dp,bottom=5.dp),fontSize=9.sp,color=Color.White,maxLines=1)
+            if(connectionLabel.isNotBlank())Text(connectionLabel,Modifier.fillMaxWidth().background(Color.White).padding(start=14.dp,bottom=5.dp),fontSize=9.sp,color=Color.Gray,maxLines=1)
 
             if(publicGroups.isNotEmpty()){
                 Text(if(publicGroups.first().type=="video")"ویدیوهای پیدا شده" else "نتایج جست‌وجو",Modifier.padding(start=16.dp,top=8.dp,bottom=4.dp),fontWeight=FontWeight.Bold,color=Purple)
@@ -1579,10 +1579,10 @@ private fun ChatsView(
             }
 
             if(foldersEnabled){
-                Row(Modifier.fillMaxWidth().background(Color(0xFF1A0D2E)).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
                     (listOf("همه","خصوصی","گروه‌ها")+customFolders.map{it.name}).forEach{folder->
                         TextButton(onClick={selectedFolder=folder},contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp)){
-                            Text(folder,color=if(selectedFolder==folder)Color.White else Color(0xFFD5E4EF),fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal,fontSize=13.sp)
+                            Text(folder,color=if(selectedFolder==folder)Purple else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal,fontSize=13.sp)
                         }
                     }
                     TextButton(onClick={showFolderDialog=true},contentPadding=PaddingValues(horizontal=9.dp)){Text("＋",color=Color.White,fontSize=18.sp)}
@@ -1668,7 +1668,14 @@ private fun ChatsView(
                 if(result.type=="video"&&result.description.isNotBlank())Text(result.description)
                 if(result.type=="group")Text("برای دیدن پیام‌های گروه، اول باید عضو شوی.",fontSize=12.sp,color=Purple)
             }},
-            confirmButton={TextButton(enabled=!busy,onClick={selectedSearchResult=null;onJoinGroup(result)}){Text(when(result.type){"user"->"شروع گفتگو";"video"->"بازکردن گفتگو";else->"پیوستن به گروه"})}},
+            confirmButton={TextButton(enabled=!busy,onClick={
+                selectedSearchResult=null
+                when(result.type){
+                    "user"->onCreateDirect(result.description)
+                    "video"->onOpen(availableChats.firstOrNull{it.id==result.id}?:result.copy(type="group"))
+                    else->onJoinGroup(result)
+                }
+            }){Text(when(result.type){"user"->"شروع گفتگو";"video"->"بازکردن گفتگو";else->"پیوستن به گروه"})}},
             dismissButton={TextButton(onClick={selectedSearchResult=null}){Text("بستن")}}
         )
     }
@@ -1919,36 +1926,36 @@ private fun ChatView(
     val speechPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         if(granted)startSpeech() else speechStatus="برای تبدیل گفتار به متن، اجازه میکروفون لازمه."
     }
-    val chatBackground=when(wallpaper){"white"->Color(0xFFF7F7F7);"dark"->Color(0xFF17212B);else->TgChatBg}
+    val chatBackground=when(wallpaper){"white"->Color.White;"dark"->Color(0xFF17212B);else->TgChatBg}
     Column(Modifier.fillMaxSize().background(chatBackground)){
         Row(Modifier.fillMaxWidth().background(TgHeader).padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
+            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Purple)}
             if(searchQuery.isNotEmpty()){
                 OutlinedTextField(searchQuery,{searchQuery=it},Modifier.weight(1f),singleLine=true,placeholder={Text("جست‌وجو در پیام‌ها")})
-                TextButton(onClick={searchQuery=""}){Text("بستن",color=Color.White)}
+                TextButton(onClick={searchQuery=""}){Text("بستن",color=Purple)}
             }else{
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha=.2f)),contentAlignment=Alignment.Center){
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Purple.copy(alpha=.10f)),contentAlignment=Alignment.Center){
                     Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=Color.White,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
                 }
                 Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f).clickable(enabled=chat.type=="group"){groupInfoVisible=true;groupBioDraft=chat.description;onLoadGroupMembers()}){
-                    Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1)
-                    if(chat.type=="group")Text("👥 ${groupMembers.size} عضو  ·  🟢 ${groupMembers.count{it.online}} آنلاین",color=Color.White.copy(alpha=.84f),fontSize=10.sp)
+                    Text(chat.title,color=Color(0xFF202124),fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1)
+                    if(chat.type=="group")Text("👥 ${groupMembers.size} عضو  ·  🟢 ${groupMembers.count{it.online}} آنلاین",color=Color.Gray,fontSize=10.sp)
                     if(chat.type=="direct")Text(when{
                         presence==null -> "در حال بررسی وضعیت…"
                         presence.online -> "آنلاین"
                         presence.lastSeenAt==null -> "آفلاین"
                         else -> try{"آخرین بازدید: "+java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(java.time.Instant.parse(presence.lastSeenAt).toEpochMilli()))}catch(_:Exception){"آفلاین"}
-                    },color=Color.White.copy(alpha=.82f),fontSize=10.sp)
+                    },color=Color.Gray,fontSize=10.sp)
                 }
-                IconButton(onClick={searchQuery=" "}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color.White)}
+                IconButton(onClick={searchQuery=" "}){Icon(Icons.Default.Search,"جست‌وجو",tint=Purple)}
             }
             if(chat.type=="direct"){
-                IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی دونفره",tint=Color.White)}
-                IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری دونفره",tint=Color.White)}
+                IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی دونفره",tint=Purple)}
+                IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری دونفره",tint=Purple)}
             }
             Box{
-                IconButton(onClick={chatMenu=true}){Text("⋮",color=Color.White,fontSize=22.sp)}
+                IconButton(onClick={chatMenu=true}){Text("⋮",color=Purple,fontSize=22.sp)}
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
                     if(chat.type=="group"){
                         if(groupMembers.any{it.userId==myId && (it.role=="admin" || it.role=="owner")} ){
@@ -2668,7 +2675,7 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
  val imagePicker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){picked=it}
  val videoPicker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){picked=it}
  val context=androidx.compose.ui.platform.LocalContext.current
- Column(Modifier.fillMaxSize().background(PurpleBg)){
+ Column(Modifier.fillMaxSize().background(Color.White)){
   Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){Text("vlachat",fontSize=25.sp,fontWeight=FontWeight.ExtraBold,color=Purple);Spacer(Modifier.weight(1f));TextButton(onClick={showSaved=!showSaved}){Text(if(showSaved)"همهٔ پست‌ها" else "ذخیره‌ها",color=Purple)};IconButton(onClick={compose=true}){Icon(Icons.Default.AddBox,"انتشار",tint=Purple)}}
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)){
    Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.clickable{compose=true}){Box(Modifier.size(70.dp).border(2.dp,Color.LightGray,CircleShape),contentAlignment=Alignment.Center){Text("＋",fontSize=28.sp,color=Purple)};Text("داستان شما",fontSize=11.sp)}
