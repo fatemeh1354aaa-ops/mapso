@@ -1804,6 +1804,7 @@ private fun AudioWaveform(isRecording:Boolean, modifier:Modifier=Modifier){
     }
 }
 
+@Composable
 private fun ChatView(
     chat:IopoChat,items:List<IopoMessage>,myId:String,status:String,busy:Boolean,availableChats:List<IopoChat>,wallpaper:String,presence:IopoPresence?,
     onBack:()->Unit,onSend:(String,Boolean)->Unit,onAudioCall:()->Unit,onVideoCall:()->Unit,
