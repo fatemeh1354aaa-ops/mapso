@@ -1594,11 +1594,11 @@ private fun ChatsView(
     }
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize().background(Color.White)){
-            Row(Modifier.fillMaxWidth().height(58.dp).background(Color.White).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
-                IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منوی اصلی",tint=TelegramBlue)}
-                Text("vlachat",Modifier.weight(1f),fontSize=21.sp,fontWeight=FontWeight.Bold,color=TelegramBlue)
+            Row(Modifier.fillMaxWidth().height(56.dp).background(Color.White).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+                IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منوی اصلی",tint=Color(0xFF202124))}
+                Text("vlachat",Modifier.weight(1f),fontSize=20.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF202124))
                 IconButton(onClick={showSearchDialog=true}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color(0xFF202124))}
-                IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color(0xFF202124))}
+                IconButton(onClick=onNotifications){Icon(Icons.Default.NotificationsNone,"اعلان‌ها",tint=Color(0xFF202124))}
             }
             if(connectionLabel.isNotBlank())Text(connectionLabel,Modifier.fillMaxWidth().background(Color.White).padding(start=14.dp,bottom=5.dp),fontSize=9.sp,color=Color.Gray,maxLines=1)
 
@@ -1618,13 +1618,16 @@ private fun ChatsView(
             }
 
             if(foldersEnabled){
-                Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal=10.dp, vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                     (listOf("همه","خصوصی","گروه‌ها")+customFolders.map{it.name}).forEach{folder->
-                        TextButton(onClick={selectedFolder=folder},contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp)){
-                            Text(folder,color=if(selectedFolder==folder)TelegramBlue else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal,fontSize=13.sp)
+                        val selected=selectedFolder==folder
+                        Surface(onClick={selectedFolder=folder},shape=RoundedCornerShape(18.dp),color=if(selected)Color(0xFFE7F1FA) else Color.Transparent){
+                            Text(folder,Modifier.padding(horizontal=14.dp,vertical=7.dp),color=if(selected)TelegramBlue else Color(0xFF707579),fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal,fontSize=13.sp)
                         }
                     }
-                    TextButton(onClick={showFolderDialog=true},contentPadding=PaddingValues(horizontal=9.dp)){Text("＋",color=Color.White,fontSize=18.sp)}
+                    Surface(onClick={showFolderDialog=true},shape=CircleShape,color=Color(0xFFF1F3F5)){
+                        Text("+",Modifier.padding(horizontal=11.dp,vertical=5.dp),color=TelegramBlue,fontSize=18.sp)
+                    }
                 }
             }
             if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color(0xFFB39DDB))
@@ -1639,13 +1642,13 @@ private fun ChatsView(
                             Column {
                                 Row(
                                     Modifier.fillMaxWidth()
-                                        .heightIn(min=70.dp)
+                                        .heightIn(min=72.dp)
                                         .clickable { onOpen(chat) }
-                                        .padding(start=11.dp,end=16.dp,top=7.dp,bottom=7.dp),
+                                        .padding(start=12.dp,end=16.dp,top=8.dp,bottom=8.dp),
                                     verticalAlignment=Alignment.CenterVertically
                                 ) {
                                     Box(
-                                        Modifier.size(56.dp).clip(CircleShape)
+                                        Modifier.size(54.dp).clip(CircleShape)
                                             .background(Color(0xFFE7F1FA)),
                                         contentAlignment=Alignment.Center
                                     ) {
@@ -1666,13 +1669,13 @@ private fun ChatsView(
                                         }
                                     }
                                     Column(
-                                        Modifier.weight(1f).padding(start=13.dp),
+                                        Modifier.weight(1f).padding(start=12.dp),
                                         verticalArrangement=Arrangement.Center
                                     ) {
                                         Text(
                                             chat.title,
                                             color=Color(0xFF222222),
-                                            fontSize=17.sp,
+                                            fontSize=16.sp,
                                             fontWeight=FontWeight.SemiBold,
                                             maxLines=1
                                         )
@@ -1680,7 +1683,7 @@ private fun ChatsView(
                                         Text(
                                             if(chat.type=="group") "گروه" else "گفتگوی خصوصی",
                                             color=Color(0xFF707579),
-                                            fontSize=15.sp,
+                                            fontSize=14.sp,
                                             maxLines=1
                                         )
                                     }
@@ -1698,9 +1701,10 @@ private fun ChatsView(
                     onClick={showNewMenu=true},
                     modifier=Modifier.align(Alignment.BottomEnd).padding(18.dp),
                     containerColor=TelegramBlue,
-                    contentColor=Color.White
+                    contentColor=Color.White,
+                    shape=CircleShape
                 ) {
-                    Icon(Icons.Default.AddBox,contentDescription="گفتگوی جدید")
+                    Icon(Icons.Default.Edit,contentDescription="گفتگوی جدید")
                 }
             }
             StatusLine(status)
