@@ -1944,6 +1944,7 @@ private fun ChatView(
     var editing by remember{mutableStateOf<IopoMessage?>(null)}
     var editDraft by remember{mutableStateOf("")}
     var attachmentMenu by remember{mutableStateOf(false)}
+    var emojiPickerVisible by remember{mutableStateOf(false)}
     var silentSend by remember{mutableStateOf(false)}
     var scheduleDialog by remember{mutableStateOf(false)}
     var scheduleDate by remember{mutableStateOf(java.time.LocalDate.now().plusDays(1).toString())}
@@ -2120,6 +2121,21 @@ private fun ChatView(
             }
         }
         Column(Modifier.fillMaxWidth().background(Color.White).padding(start=6.dp,end=6.dp,top=7.dp,bottom=5.dp)){
+            if(emojiPickerVisible){
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp, vertical=5.dp),
+                    horizontalArrangement=Arrangement.spacedBy(8.dp),
+                    verticalAlignment=Alignment.CenterVertically
+                ){
+                    listOf("😀","😂","🥰","😍","😉","😊","😭","😎","👍","👎","❤️","🔥","👏","🎉","🙏","🤔","😮","😢").forEach{emoji->
+                        Text(
+                            emoji,
+                            modifier=Modifier.clickable{draft += emoji}.padding(horizontal=3.dp, vertical=5.dp),
+                            fontSize=25.sp
+                        )
+                    }
+                }
+            }
             if(pendingAttachment!=null){
                 Surface(Modifier.fillMaxWidth().padding(bottom=7.dp),shape=RoundedCornerShape(16.dp),color=Color(0xFFF1F3F5)){
                     Column(Modifier.padding(10.dp)){
@@ -2174,7 +2190,12 @@ private fun ChatView(
                             cursorBrush=SolidColor(TelegramBlue),minLines=1,maxLines=5,
                             decorationBox={inner->Box{if(draft.isEmpty())Text("پیام",fontSize=16.sp,color=Color(0xFF8A969F));inner()}}
                         )
-                        Text("☺",modifier=Modifier.clickable{startSpeech()}.padding(horizontal=7.dp,vertical=5.dp),fontSize=22.sp,color=Color(0xFF8A969F))
+                        Text(
+                            "☺",
+                            modifier=Modifier.clickable{emojiPickerVisible=!emojiPickerVisible}.padding(horizontal=7.dp,vertical=5.dp),
+                            fontSize=22.sp,
+                            color=if(emojiPickerVisible)TelegramBlue else Color(0xFF8A969F)
+                        )
                     }
                 }
                 IconButton(
