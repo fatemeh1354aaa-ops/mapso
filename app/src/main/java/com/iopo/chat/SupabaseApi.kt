@@ -9,6 +9,7 @@ import java.net.URLEncoder
 
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
+data class IopoChatFolder(val id:String,val name:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String,val online:Boolean=false)
 data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false)
@@ -336,8 +337,8 @@ class SupabaseApi {
             JSONObject().put("p_call_id",callId))
     }
 
-    fun send(s:IopoSession,chatId:String,body:String,replyToId:String?=null){
-        val payload=JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body).put("message_type","text")
+    fun send(s:IopoSession,chatId:String,body:String,replyToId:String?=null,silent:Boolean=false){
+        val payload=JSONObject().put("chat_id",chatId).put("sender_id",s.userId).put("body",body).put("message_type","text").put("silent",silent)
         if(replyToId!=null)payload.put("reply_to_id",replyToId)
         call("POST","/rest/v1/messages",s.accessToken,payload,"return=minimal")
     }
@@ -474,9 +475,44 @@ class SupabaseApi {
         require(emoji in listOf("👍","❤️","😂","😮","😢","👏","🔥"))
         val id=URLEncoder.encode("eq.$messageId","UTF-8")
         val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
-        val existing=JSONArray(call("GET","/rest/v1/message_reactions?select=message_id&message_id=$id&user_id=$uid&limit=1",s.accessToken))
-        if(existing.length()>0)call("DELETE","/rest/v1/message_reactions?message_id=$id&user_id=$uid",s.accessToken)
-        call("POST","/rest/v1/message_reactions",s.accessToken,JSONObject().put("message_id",messageId).put("user_id",s.userId).put("reaction",emoji),"return=minimal")
+        val existing=JSONArray(call("GET","/rest/v1/message_reactions?select=reaction&message_id=$id&user_id=$uid&limit=1",s.accessToken))
+        if(existing.length()>0){
+            val current=existing.getJSONObject(0).optString("reaction")
+            if(current==emoji)call("DELETE","/rest/v1/message_reactions?message_id=$id&user_id=$uid",s.accessToken)
+            else call("PATCH","/rest/v1/message_reactions?message_id=$id&user_id=$uid",s.accessToken,JSONObject().put("reaction",emoji),"return=minimal")
+        }else call("POST","/rest/v1/message_reactions",s.accessToken,JSONObject().put("message_id",messageId).put("user_id",s.userId).put("reaction",emoji),"return=minimal")
+    }
+
+    fun reactionSummary(s:IopoSession,chatId:String):Map<String,String>{
+        val chat=URLEncoder.encode("eq.$chatId","UTF-8")
+        val messages=JSONArray(call("GET","/rest/v1/messages?select=id&chat_id=$chat&deleted_for_everyone_at=is.null",s.accessToken))
+        val ids=(0 until messages.length()).map{messages.getJSONObject(it).getString("id")}
+        if(ids.isEmpty())return emptyMap()
+        val inValue=URLEncoder.encode("("+ids.joinToString(",")+")","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/message_reactions?select=message_id,reaction&message_id=in.$inValue",s.accessToken))
+        val counts=linkedMapOf<String,MutableMap<String,Int>>()
+        for(i in 0 until rows.length()){
+            val row=rows.getJSONObject(i);val map=counts.getOrPut(row.getString("message_id")){linkedMapOf()}
+            val emoji=row.getString("reaction");map[emoji]=(map[emoji]?:0)+1
+        }
+        return counts.mapValues{(_,map)->map.entries.joinToString("   "){ "${it.key} ${it.value}" }}
+    }
+
+    fun folders(s:IopoSession):List<IopoChatFolder>{
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/chat_folders?select=id,name&user_id=$uid&order=created_at.asc",s.accessToken))
+        return (0 until rows.length()).map{val row=rows.getJSONObject(it);IopoChatFolder(row.getString("id"),row.getString("name"))}
+    }
+
+    fun folderMemberships(s:IopoSession):Map<String,Set<String>>{
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        val rows=JSONArray(call("GET","/rest/v1/chat_folder_members?select=folder_id,chat_id&user_id=$uid",s.accessToken))
+        val result=linkedMapOf<String,MutableSet<String>>()
+        for(i in 0 until rows.length()){
+            val row=rows.getJSONObject(i)
+            result.getOrPut(row.getString("folder_id")){linkedSetOf()}.add(row.getString("chat_id"))
+        }
+        return result.mapValues{it.value.toSet()}
     }
 
     fun createGroupInvite(s:IopoSession,chatId:String):String{
