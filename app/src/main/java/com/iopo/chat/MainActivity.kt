@@ -344,8 +344,8 @@ class MainActivity:ComponentActivity(){
 
     private fun saveProfile(name:String,user:String,bio:String,avatarUri:Uri?){
         val s=session?:return
-        if(name.trim().length !in 2..40||user.length !in 3..24||!user.matches(Regex("[A-Za-z0-9_]+"))||bio.length>160){
-            status="نام، نام کاربری ۳ تا ۲۴ حرفی و بیوگرافی حداکثر ۱۶۰ نویسه را بررسی کن.";return
+        if(name.trim().length !in 2..40||user.length !in 3..24||!user.matches(Regex("[A-Za-z0-9_@]+"))||bio.length>160){
+            status="نام، نام کاربری ۳ تا ۲۴ حرفی (با امکان @) و بیوگرافی حداکثر ۱۶۰ نویسه را بررسی کن.";return
         }
         busy=true;status=""
         worker.execute{
