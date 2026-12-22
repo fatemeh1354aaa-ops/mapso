@@ -2150,108 +2150,166 @@ private fun ChatView(
             }
         }
         StatusLine(status)
-        if(replyTarget!=null){
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                Text("پاسخ به: "+replyTarget.body.take(70),Modifier.weight(1f),fontSize=12.sp,color=TelegramBlue)
-                TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
-            }
-        }
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(start=6.dp,end=6.dp,top=7.dp,bottom=5.dp)){
-            if(emojiPickerVisible){
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp, vertical=5.dp),
-                    horizontalArrangement=Arrangement.spacedBy(8.dp),
-                    verticalAlignment=Alignment.CenterVertically
-                ){
-                    listOf("😀","😂","🥰","😍","😉","😊","😭","😎","👍","👎","❤️","🔥","👏","🎉","🙏","🤔","😮","😢").forEach{emoji->
+        Surface(
+            modifier=Modifier.fillMaxWidth(),
+            color=Color.White,
+            shadowElevation=2.dp
+        ){
+            Column(
+                Modifier.fillMaxWidth()
+                    .padding(start=5.dp,end=5.dp,top=5.dp,bottom=4.dp)
+            ){
+                if(replyTarget!=null){
+                    Row(
+                        Modifier.fillMaxWidth().padding(start=7.dp,end=5.dp,bottom=7.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ){
+                        Box(Modifier.width(3.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(TelegramBlue))
+                        Column(Modifier.weight(1f).padding(start=9.dp)){
+                            Text("پاسخ به",fontSize=12.sp,color=TelegramBlue,fontWeight=FontWeight.SemiBold)
+                            Text(replyTarget.body.ifBlank{"پیام"} .take(90),fontSize=13.sp,color=Color(0xFF687782),maxLines=1)
+                        }
+                        IconButton(onClick={onReply(IopoMessage("","",""))},modifier=Modifier.size(32.dp)){
+                            Icon(Icons.Default.Close,"لغو پاسخ",tint=Color(0xFF8A969F),modifier=Modifier.size(18.dp))
+                        }
+                    }
+                }
+                if(emojiPickerVisible){
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp, vertical=5.dp),
+                        horizontalArrangement=Arrangement.spacedBy(8.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ){
+                        listOf("😀","😂","🥰","😍","😉","😊","😭","😎","👍","👎","❤️","🔥","👏","🎉","🙏","🤔","😮","😢").forEach{emoji->
+                            Text(emoji,modifier=Modifier.clickable{draft += emoji}.padding(horizontal=3.dp,vertical=5.dp),fontSize=25.sp)
+                        }
+                    }
+                }
+                if(pendingAttachment!=null){
+                    Surface(
+                        Modifier.fillMaxWidth().padding(bottom=8.dp),
+                        shape=RoundedCornerShape(15.dp),
+                        color=Color(0xFFF1F3F5)
+                    ){
+                        Column(Modifier.padding(10.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Text("پیش‌نمایش پیوست",Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Color(0xFF27343D))
+                                IconButton(onClick={pendingAttachment=null;attachmentCaption=""},modifier=Modifier.size(34.dp)){Icon(Icons.Default.Close,"حذف")}
+                            }
+                            val previewMime=chatContext.contentResolver.getType(pendingAttachment!!)
+                            if(previewMime?.startsWith("image/")==true){
+                                AsyncImage(model=pendingAttachment,contentDescription="پیش‌نمایش تصویر",modifier=Modifier.fillMaxWidth().heightIn(max=230.dp).clip(RoundedCornerShape(12.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                            }else{
+                                Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                                    Text(if(previewMime?.startsWith("video/")==true)"🎬 ویدیو آماده ارسال" else "📎 فایل آماده ارسال",fontSize=14.sp)
+                                }
+                            }
+                            OutlinedTextField(value=attachmentCaption,onValueChange={attachmentCaption=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("افزودن توضیح...")},maxLines=3)
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
+                                TextButton(onClick={pendingAttachment=null;attachmentCaption=""}){Text("لغو")}
+                                TextButton(onClick={pendingAttachment?.let{onUpload(it,attachmentCaption)};pendingAttachment=null;attachmentCaption=""},enabled=!busy){Text("ارسال")}
+                            }
+                        }
+                    }
+                }
+                if(isRecording){
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=5.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ){
                         Text(
-                            emoji,
-                            modifier=Modifier.clickable{draft += emoji}.padding(horizontal=3.dp, vertical=5.dp),
-                            fontSize=25.sp
+                            if(voiceLocked)"ضبط قفل شده" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط",
+                            color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else TelegramBlue,
+                            fontSize=12.sp
                         )
+                        AndroidView(factory={context->AudioWaveView(context).apply{setRecording(true)}},update={it.setRecording(true)},modifier=Modifier.weight(1f).height(32.dp).padding(horizontal=8.dp))
+                        TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو",color=TelegramBlue)}
+                        if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال",color=TelegramBlue)}
                     }
                 }
-            }
-            if(pendingAttachment!=null){
-                Surface(Modifier.fillMaxWidth().padding(bottom=7.dp),shape=RoundedCornerShape(16.dp),color=Color(0xFFF1F3F5)){
-                    Column(Modifier.padding(10.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("پیش‌نمایش پیوست",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
-                            IconButton(onClick={pendingAttachment=null;attachmentCaption=""}){Icon(Icons.Default.Close,"حذف")}
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min=48.dp),
+                    verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(3.dp)
+                ){
+                    Box{
+                        IconButton(onClick={attachmentMenu=true},enabled=!busy,modifier=Modifier.size(42.dp)){
+                            Icon(Icons.Default.AttachFile,"پیوست",tint=Color(0xFF707D87),modifier=Modifier.size(25.dp))
                         }
-                        val previewMime=chatContext.contentResolver.getType(pendingAttachment!!)
-                        if(previewMime?.startsWith("image/")==true){
-                            AsyncImage(model=pendingAttachment,contentDescription="پیش‌نمایش تصویر",modifier=Modifier.fillMaxWidth().heightIn(max=230.dp).clip(RoundedCornerShape(12.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
-                        }else{
-                            Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                                Text(if(previewMime?.startsWith("video/")==true)"🎬 ویدیو آماده ارسال" else "📎 فایل آماده ارسال",fontSize=14.sp)
-                            }
+                        DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
+                            AndroidView(factory={ctx->
+                                LayoutInflater.from(ctx).inflate(R.layout.bottom_sheet_attach,null,false).apply {
+                                    findViewById<android.view.View>(R.id.btnAttachCamera).visibility=android.view.View.GONE
+                                    findViewById<android.view.View>(R.id.btnAttachContact).visibility=android.view.View.GONE
+                                    findViewById<android.view.View>(R.id.btnAttachGallery).setOnClickListener{attachmentMenu=false;imagePicker.launch(arrayOf("image/*","video/*"))}
+                                    findViewById<android.view.View>(R.id.btnAttachMusic).setOnClickListener{attachmentMenu=false;musicPicker.launch(arrayOf("audio/*"))}
+                                    findViewById<android.view.View>(R.id.btnAttachFile).setOnClickListener{attachmentMenu=false;filePicker.launch(arrayOf("*/*"))}
+                                    findViewById<android.view.View>(R.id.btnAttachLocation).setOnClickListener{attachmentMenu=false;onShareLocation()}
+                                }
+                            })
                         }
-                        OutlinedTextField(value=attachmentCaption,onValueChange={attachmentCaption=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("افزودن توضیح...")},maxLines=3)
-                        TextButton(onClick={pendingAttachment?.let{onUpload(it,attachmentCaption)};pendingAttachment=null;attachmentCaption=""},enabled=!busy){Text("ارسال")}
                     }
-                }
-            }
-            if(isRecording){
-                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text(if(voiceLocked)"ضبط قفل شده؛ برای ارسال لمس کن" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط؛ برای قفل به بالا بکش",color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else TelegramBlue,fontSize=12.sp)
-                    AndroidView(factory={context->AudioWaveView(context).apply{setRecording(true)}},update={it.setRecording(true)},modifier=Modifier.weight(1f).height(34.dp).padding(horizontal=8.dp))
-                    TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو",color=TelegramBlue)}
-                    if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال",color=TelegramBlue)}
-                }
-            }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                Box{
-                    IconButton(onClick={attachmentMenu=true},enabled=!busy,modifier=Modifier.size(42.dp)){
-                        Text("📎",fontSize=23.sp,color=TelegramBlue)
-                    }
-                    DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
-                        AndroidView(factory={ctx->
-                            LayoutInflater.from(ctx).inflate(R.layout.bottom_sheet_attach,null,false).apply {
-                                findViewById<android.view.View>(R.id.btnAttachCamera).visibility=android.view.View.GONE
-                                findViewById<android.view.View>(R.id.btnAttachContact).visibility=android.view.View.GONE
-                                findViewById<android.view.View>(R.id.btnAttachGallery).setOnClickListener{attachmentMenu=false;imagePicker.launch(arrayOf("image/*","video/*"))}
-                                findViewById<android.view.View>(R.id.btnAttachMusic).setOnClickListener{attachmentMenu=false;musicPicker.launch(arrayOf("audio/*"))}
-                                findViewById<android.view.View>(R.id.btnAttachFile).setOnClickListener{attachmentMenu=false;filePicker.launch(arrayOf("*/*"))}
-                                findViewById<android.view.View>(R.id.btnAttachLocation).setOnClickListener{attachmentMenu=false;onShareLocation()}
-                            }
-                        })
-                    }
-                }
-                Surface(Modifier.weight(1f).defaultMinSize(minHeight=44.dp),shape=RoundedCornerShape(24.dp),color=Color(0xFFF1F3F5)){
-                    Row(Modifier.fillMaxWidth().padding(start=14.dp,end=7.dp),verticalAlignment=Alignment.CenterVertically){
+                    Row(
+                        Modifier.weight(1f).defaultMinSize(minHeight=43.dp)
+                            .clip(RoundedCornerShape(23.dp))
+                            .background(Color(0xFFF1F3F5))
+                            .padding(start=13.dp,end=5.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ){
                         BasicTextField(
-                            value=draft,onValueChange={draft=it},modifier=Modifier.weight(1f).padding(vertical=11.dp),
+                            value=draft,
+                            onValueChange={draft=it},
+                            modifier=Modifier.weight(1f).padding(vertical=11.dp),
                             textStyle=LocalTextStyle.current.copy(fontSize=16.sp,color=Color(0xFF202124)),
-                            cursorBrush=SolidColor(TelegramBlue),minLines=1,maxLines=5,
-                            decorationBox={inner->Box{if(draft.isEmpty())Text("پیام",fontSize=16.sp,color=Color(0xFF8A969F));inner()}}
+                            cursorBrush=SolidColor(TelegramBlue),
+                            minLines=1,
+                            maxLines=5,
+                            decorationBox={inner->
+                                Box{
+                                    if(draft.isEmpty())Text("پیام",fontSize=16.sp,color=Color(0xFF8A969F))
+                                    inner()
+                                }
+                            }
                         )
                         Text(
                             "☺",
                             modifier=Modifier.clickable{emojiPickerVisible=!emojiPickerVisible}.padding(horizontal=7.dp,vertical=5.dp),
-                            fontSize=22.sp,
+                            fontSize=23.sp,
                             color=if(emojiPickerVisible)TelegramBlue else Color(0xFF8A969F)
                         )
                     }
-                }
-                IconButton(
-                    onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else if(voiceLocked){onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}},
-                    enabled=!busy,modifier=Modifier.size(46.dp).pointerInput(draft,busy){
-                        detectDragGesturesAfterLongPress(
-                            onDragStart={if(!busy&&draft.isBlank()&&!isRecording){voiceLocked=false;voiceDragX=0f;voiceDragY=0f;onToggleRecording()}},
-                            onDragEnd={if(latestRecording&&!latestVoiceLocked){if(voiceDragX < -90f)onCancelRecording() else onToggleRecording()};voiceDragX=0f;voiceDragY=0f},
-                            onDragCancel={if(latestRecording&&!latestVoiceLocked)onCancelRecording();voiceDragX=0f;voiceDragY=0f},
-                            onDrag={change,amount->change.consume();voiceDragX+=amount.x;voiceDragY+=amount.y;if(voiceDragY < -85f)voiceLocked=true}
-                        )
+                    IconButton(
+                        onClick={
+                            if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}
+                            else if(voiceLocked){onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}
+                        },
+                        enabled=!busy,
+                        modifier=Modifier.size(46.dp).pointerInput(draft,busy){
+                            detectDragGesturesAfterLongPress(
+                                onDragStart={if(!busy&&draft.isBlank()&&!isRecording){voiceLocked=false;voiceDragX=0f;voiceDragY=0f;onToggleRecording()}},
+                                onDragEnd={if(latestRecording&&!latestVoiceLocked){if(voiceDragX < -90f)onCancelRecording() else onToggleRecording()};voiceDragX=0f;voiceDragY=0f},
+                                onDragCancel={if(latestRecording&&!latestVoiceLocked)onCancelRecording();voiceDragX=0f;voiceDragY=0f},
+                                onDrag={change,amount->change.consume();voiceDragX+=amount.x;voiceDragY+=amount.y;if(voiceDragY < -85f)voiceLocked=true}
+                            )
+                        }
+                    ){
+                        Surface(
+                            shape=CircleShape,
+                            color=if(voiceLocked)Color(0xFF20A56B) else TelegramBlue,
+                            modifier=Modifier.size(43.dp)
+                        ){
+                            Box(contentAlignment=Alignment.Center){
+                                Icon(
+                                    if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,
+                                    contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",
+                                    tint=Color.White
+                                )
+                            }
+                        }
                     }
-                ){
-                    Surface(shape=CircleShape,color=if(voiceLocked)Color(0xFF20A56B) else TelegramBlue,modifier=Modifier.size(44.dp)){
-                        Box(contentAlignment=Alignment.Center){Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=Color.White)}
-                    }
                 }
+                if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp,top=3.dp),fontSize=11.sp,color=TelegramBlue)
             }
-            if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=TelegramBlue)
-
         }
     }
     if(groupInfoVisible && chat.type=="group"){
