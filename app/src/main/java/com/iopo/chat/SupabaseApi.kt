@@ -7,8 +7,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-data class IopoShowcasePost(val id:String,val userId:String,val username:String,val displayName:String,val avatarUrl:String?,val type:String,val body:String,val mediaPath:String?,val mediaUrl:String?,val createdAt:String,val likeCount:Int,val commentCount:Int,val liked:Boolean)
-data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String)
+data class IopoShowcasePost(val id:String,val userId:String,val username:String,val displayName:String,val avatarUrl:String?,val type:String,val body:String,val mediaPath:String?,val mediaUrl:String?,val createdAt:String,val likeCount:Int,val commentCount:Int,val liked:Boolean,val saved:Boolean)
+data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String,val replyToId:String?)
 \ndata class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
 data class IopoChat(val id:String,val title:String,val type:String)
 data class IopoChatFolder(val id:String,val name:String)
@@ -554,9 +554,9 @@ class SupabaseApi {
         call("POST","/rest/v1/showcase_items",s.accessToken,row,"return=minimal")
     }
     fun uploadShowcaseMedia(s:IopoSession,fileName:String,mime:String,bytes:ByteArray):String{
-        require(mime.startsWith("image/")){"فقط تصویر قابل انتشار است."}
-        require(bytes.isNotEmpty()&&bytes.size<=15*1024*1024){"حجم تصویر باید حداکثر ۱۵ مگابایت باشد."}
-        val ext=when(mime){"image/png"->"png";"image/webp"->"webp";else->"jpg"}
+        require(mime.startsWith("image/")||mime=="video/mp4"||mime=="video/webm"){"این نوع فایل پشتیبانی نمی‌شود."}
+        require(bytes.isNotEmpty()&&bytes.size<=50*1024*1024){"حجم رسانه باید حداکثر ۵۰ مگابایت باشد."}
+        val ext=when(mime){"image/png"->"png";"image/webp"->"webp";"video/mp4"->"mp4";"video/webm"->"webm";else->"jpg"}
         val path="\${s.userId}/\${java.util.UUID.randomUUID()}.$ext"
         storageRequest("POST","object/showcase-media/\${encodedPath(path)}",s,bytes,mime)
         return path
@@ -575,10 +575,12 @@ class SupabaseApi {
             val encId=URLEncoder.encode("eq.$id","UTF-8")
             val likes=JSONArray(call("GET","/rest/v1/showcase_likes?select=user_id&item_id=$encId",s.accessToken))
             val comments=JSONArray(call("GET","/rest/v1/showcase_comments?select=id&item_id=$encId",s.accessToken))
+            val saved=JSONArray(call("GET","/rest/v1/showcase_saved_items?select=item_id&item_id=$encId&user_id=eq.${s.userId}",s.accessToken))
             IopoShowcasePost(id,uid,profile?.optString("username").orEmpty().ifBlank{"کاربر"},profile?.optString("display_name").orEmpty().ifBlank{"کاربر"},
                 profile?.optString("avatar_url")?.takeIf{it.isNotBlank()&&it!="null"},x.optString("item_type"),x.optString("body"),
                 x.optString("media_path").takeIf{it.isNotBlank()&&it!="null"},x.optString("media_path").takeIf{it.isNotBlank()&&it!="null"}?.let{signedShowcaseMediaUrl(s,it)},x.optString("created_at"),likes.length(),comments.length(),
-                (0 until likes.length()).any{likes.getJSONObject(it).optString("user_id")==s.userId})
+                (0 until likes.length()).any{likes.getJSONObject(it).optString("user_id")==s.userId},
+                saved.length()>0)
         }
     }
     fun toggleShowcaseLike(s:IopoSession,itemId:String,liked:Boolean){
@@ -588,15 +590,35 @@ class SupabaseApi {
     }
     fun showcaseComments(s:IopoSession,itemId:String):List<IopoShowcaseComment>{
         val id=URLEncoder.encode("eq.$itemId","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/showcase_comments?select=id,user_id,body,created_at&item_id=$id&order=created_at.asc",s.accessToken))
+        val rows=JSONArray(call("GET","/rest/v1/showcase_comments?select=id,user_id,body,created_at,reply_to_id&item_id=$id&order=created_at.asc",s.accessToken))
         return (0 until rows.length()).map{i->
             val x=rows.getJSONObject(i);val uid=URLEncoder.encode("eq.\${x.getString("user_id")}","UTF-8")
             val p=JSONArray(call("GET","/rest/v1/profiles?select=username,display_name&id=$uid&limit=1",s.accessToken)).optJSONObject(0)
-            IopoShowcaseComment(x.getString("id"),p?.optString("username").orEmpty().ifBlank{"کاربر"},p?.optString("display_name").orEmpty().ifBlank{"کاربر"},x.optString("body"),x.optString("created_at"))
+            IopoShowcaseComment(x.getString("id"),p?.optString("username").orEmpty().ifBlank{"کاربر"},p?.optString("display_name").orEmpty().ifBlank{"کاربر"},x.optString("body"),x.optString("created_at"),x.optString("reply_to_id").takeIf{it.isNotBlank()&&it!="null"})
         }
     }
-    fun addShowcaseComment(s:IopoSession,itemId:String,body:String){
+    fun addShowcaseComment(s:IopoSession,itemId:String,body:String,replyToId:String?=null){
         require(body.isNotBlank()&&body.length<=2000)
-        call("POST","/rest/v1/showcase_comments",s.accessToken,JSONObject().put("item_id",itemId).put("user_id",s.userId).put("body",body.trim()),"return=minimal")
+        val row=JSONObject().put("item_id",itemId).put("user_id",s.userId).put("body",body.trim())
+        if(replyToId!=null)row.put("reply_to_id",replyToId)
+        call("POST","/rest/v1/showcase_comments",s.accessToken,row,"return=minimal")
+    }
+    fun toggleShowcaseSaved(s:IopoSession,itemId:String,saved:Boolean){
+        val id=URLEncoder.encode("eq.$itemId","UTF-8")
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        if(saved)call("DELETE","/rest/v1/showcase_saved_items?item_id=$id&user_id=$uid",s.accessToken)
+        else call("POST","/rest/v1/showcase_saved_items",s.accessToken,JSONObject().put("item_id",itemId).put("user_id",s.userId),"return=minimal")
+    }
+    fun deleteShowcaseComment(s:IopoSession,commentId:String){
+        val id=URLEncoder.encode("eq.$commentId","UTF-8")
+        call("DELETE","/rest/v1/showcase_comments?id=$id&user_id=eq.${s.userId}",s.accessToken)
+    }
+    fun deleteShowcaseItem(s:IopoSession,itemId:String){
+        val id=URLEncoder.encode("eq.$itemId","UTF-8")
+        call("DELETE","/rest/v1/showcase_items?id=$id&user_id=eq.${s.userId}",s.accessToken)
+    }
+    fun deleteFolder(s:IopoSession,folderId:String){
+        val id=URLEncoder.encode("eq.$folderId","UTF-8")
+        call("DELETE","/rest/v1/chat_folders?id=$id&user_id=eq.${s.userId}",s.accessToken)
     }
 }
