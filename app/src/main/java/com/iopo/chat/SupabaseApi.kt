@@ -84,7 +84,10 @@ class SupabaseApi {
 
     fun hasProfile(s:IopoSession):Boolean {
         val id=URLEncoder.encode("eq.${s.userId}","UTF-8")
-        return JSONArray(call("GET","/rest/v1/profiles?select=id&id=$id&limit=1",s.accessToken)).length()>0
+        val rows=JSONArray(call("GET","/rest/v1/profiles?select=id,display_name,username&id=$id&limit=1",s.accessToken))
+        val row=rows.optJSONObject(0)?:return false
+        return row.optString("display_name").isNotBlank() && row.optString("display_name")!="کاربر" &&
+            row.optString("username").isNotBlank() && !row.optString("username").startsWith("user_")
     }
 
     fun saveProfile(s:IopoSession,name:String,username:String,bio:String){
@@ -282,6 +285,7 @@ class SupabaseApi {
     }
 
     fun getSettings(s:IopoSession):IopoSettings{
+        ensureProfile(s)
         val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/user_settings?select=*&user_id=$uid&limit=1",s.accessToken))
         if(rows.length()==0){
@@ -297,6 +301,7 @@ class SupabaseApi {
     }
 
     fun saveSettings(s:IopoSession,settings:IopoSettings){
+        ensureProfile(s)
         call("POST","/rest/v1/user_settings?on_conflict=user_id",s.accessToken,
             JSONObject().put("user_id",s.userId).put("dark_mode",settings.darkMode)
                 .put("allow_calls",settings.allowCalls).put("notify_messages",settings.notifyMessages)
