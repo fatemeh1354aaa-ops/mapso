@@ -1964,9 +1964,9 @@ private fun ChatView(
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp)){
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=6.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             items(visibleItems,key={it.id}){item->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().padding(horizontal=3.dp),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Surface(
                         color=when(wallpaper){
                             "dark" -> if(item.senderId==myId) Color(0xFF2B5278) else Color(0xFF182533)
@@ -1974,9 +1974,9 @@ private fun ChatView(
                             else -> if(item.senderId==myId) TgOutgoing else TgIncoming
                         },
                         contentColor=if(wallpaper=="dark") Color.White else MaterialTheme.colorScheme.onSurface,
-                        shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(item.senderId==myId)16.dp else 4.dp,bottomEnd=if(item.senderId==myId)4.dp else 16.dp)
+                        shape=RoundedCornerShape(topStart=13.dp,topEnd=13.dp,bottomStart=if(item.senderId==myId)13.dp else 4.dp,bottomEnd=if(item.senderId==myId)4.dp else 13.dp)
                     ){
-                        Column(Modifier.widthIn(max=300.dp).padding(horizontal=11.dp,vertical=8.dp)){
+                        Column(Modifier.widthIn(max=310.dp).padding(horizontal=12.dp,vertical=7.dp)){
                             if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=TelegramBlue)
                             when{
                                 item.deleted -> Text("این پیام حذف شده است",color=Color.Gray,fontSize=13.sp)
@@ -1992,19 +1992,18 @@ private fun ChatView(
                                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={onOpenAttachment(item)}){Text(if(item.type=="audio")"پخش ویس" else "بازکردن")};TextButton(onClick={onDownloadAttachment(item)}){Text("دانلود")}}
                                 }
                                 else -> {
-                                    Text(item.body,modifier=Modifier.combinedClickable(onClick={},onLongClick={expandedText=item}))
+                                    Text(item.body,modifier=Modifier.combinedClickable(onClick={},onLongClick={expandedText=item}),fontSize=15.sp,lineHeight=20.sp)
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
                             reactionSummaries[item.id]?.takeIf{it.isNotBlank()}?.let{Text(it,fontSize=11.sp,color=TelegramBlue,modifier=Modifier.padding(top=5.dp))}
                             if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)TelegramBlue else Color.Gray,modifier=Modifier.align(Alignment.End))
-                            if(item.type=="text"&&!item.deleted)TextButton(onClick={translatingItem=item;translationError="";translatedText=""}){Text("ترجمه",fontSize=11.sp)}
                         }
                     }
                     var menuExpanded by remember(item.id){mutableStateOf(false)}
-                    Box{
-                        IconButton(onClick={menuExpanded=true}){Text("⋮",color=TelegramBlue,fontSize=20.sp)}
+                    Box(Modifier.size(1.dp)){
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
+                            if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("ترجمه")},onClick={menuExpanded=false;translatingItem=item;translationError="";translatedText=""})
                             DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
                             listOf("👍","❤️","😂","😮","😢","👏","🔥").forEach{emoji->
                                 DropdownMenuItem(text={Text("$emoji واکنش")},onClick={menuExpanded=false;onReact(item,emoji)})
@@ -2017,7 +2016,6 @@ private fun ChatView(
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
         }
         StatusLine(status)
@@ -2027,7 +2025,7 @@ private fun ChatView(
                 TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
             }
         }
-        Column(Modifier.fillMaxWidth().background(Color.White).border(width=1.dp,color=PurpleLight.copy(alpha=.7f)).padding(horizontal=8.dp, vertical=5.dp)){
+        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=7.dp, vertical=6.dp)){
             if(pendingAttachment!=null){
                 Surface(Modifier.fillMaxWidth().padding(bottom=6.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant){
                     Column(Modifier.padding(10.dp)){
@@ -2094,11 +2092,11 @@ private fun ChatView(
                 }
                 OutlinedTextField(
                     value=draft,onValueChange={draft=it},
-                    modifier=Modifier.weight(1f).defaultMinSize(minHeight=48.dp),
-                    placeholder={Text("پیام...")},
+                    modifier=Modifier.weight(1f).defaultMinSize(minHeight=46.dp),
+                    placeholder={Text("پیام",color=Color(0xFF8A969F))},
                     minLines=1,maxLines=5,
-                    shape=RoundedCornerShape(26.dp),
-                    colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color(0xFFF1F3F5),focusedContainerColor=Color(0xFFF1F3F5))
+                    shape=RoundedCornerShape(24.dp),
+                    colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color(0xFFF1F3F5),focusedContainerColor=Color(0xFFF1F3F5),cursorColor=TelegramBlue)
                 )
                 IconButton(
                     onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else if(voiceLocked){onToggleRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}},
