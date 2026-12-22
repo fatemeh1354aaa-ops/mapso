@@ -503,7 +503,7 @@ class MainActivity:ComponentActivity(){
     }
 
     private fun openChat(chat:IopoChat){
-        active=chat;replyTarget=null;groupMemberItems=emptyList();activePeerBlocked=false;busy=true;messages=emptyList()
+        active=chat;replyTarget=null;groupMemberItems=emptyList();activePeerBlocked=false;busy=true;messages=emptyList();status="در حال بارگذاری پیام‌ها…"
         startRealtime(chat.id)
         val s=session?:return
         worker.execute{
@@ -881,12 +881,23 @@ class MainActivity:ComponentActivity(){
 
     private fun searchPublicGroups(query:String){
         val s=session?:return
-        if(query.isBlank()){publicGroupResults=emptyList();return}
+        val videoMode=query.startsWith("video:")
+        val term=if(videoMode)query.removePrefix("video:").trim() else query.trim()
+        if(term.isBlank()){publicGroupResults=emptyList();return}
         busy=true
+        status=if(videoMode)"در حال جست‌وجوی ویدیوها…" else "در حال جست‌وجوی افراد و گروه‌ها…"
         worker.execute{try{
-            val rows=api.searchPublicGroups(s,query)
-            runOnUiThread{publicGroupResults=rows;busy=false;status=if(rows.isEmpty())"گروه عمومی‌ای پیدا نشد." else "${rows.size} گروه پیدا شد."}
-        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"جست‌وجوی گروه‌ها ناموفق بود"}}}
+            val rows=if(videoMode)api.searchVideos(s,chats,term) else api.searchDirectory(s,term)
+            runOnUiThread{
+                publicGroupResults=rows;busy=false
+                status=when{
+                    rows.isEmpty()&&videoMode->"ویدیویی پیدا نشد."
+                    rows.isEmpty()->"فرد یا گروهی با این شناسه پیدا نشد."
+                    videoMode->"${rows.size} ویدیو پیدا شد."
+                    else->"${rows.size} نتیجه پیدا شد."
+                }
+            }
+        }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"جست‌وجو ناموفق بود"}}}
     }
 
     private fun loadPublicDirectory(){
@@ -1515,6 +1526,7 @@ private fun ChatsView(
     var showDirectDialog by remember{mutableStateOf(false)}
     var username by remember{mutableStateOf("")}
     var groupQuery by remember{mutableStateOf("")}
+    var videoSearchMode by remember{mutableStateOf(false)}
     var showSearchDialog by remember{mutableStateOf(false)}
     var selectedFolder by remember{mutableStateOf("همه")}
     var folderName by remember{mutableStateOf("")}
@@ -1545,12 +1557,16 @@ private fun ChatsView(
             if(connectionLabel.isNotBlank())Text(connectionLabel,Modifier.fillMaxWidth().background(Color(0xFF1A0D2E)).padding(start=14.dp,bottom=5.dp),fontSize=9.sp,color=Color.White,maxLines=1)
 
             if(publicGroups.isNotEmpty()){
-                Text("گروه‌های پیدا شده",Modifier.padding(start=16.dp,top=6.dp),fontWeight=FontWeight.Bold,color=Purple)
+                Text(if(publicGroups.first().type=="video")"ویدیوهای پیدا شده" else "نتایج جست‌وجو",Modifier.padding(start=16.dp,top=8.dp,bottom=4.dp),fontWeight=FontWeight.Bold,color=Purple)
                 publicGroups.forEach{group->
-                    Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),shape=RoundedCornerShape(14.dp)){
-                        Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                            Text("👥 ${group.title}",modifier=Modifier.weight(1f),fontWeight=FontWeight.Medium)
-                            TextButton(onClick={onJoinGroup(group)},enabled=!busy){Text("عضویت")}
+                    Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).clickable{if(!busy)onJoinGroup(group)},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+                        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+                            Surface(shape=CircleShape,color=PurpleBg,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Text(if(group.type=="user")"@" else if(group.type=="video")"▶" else "👥",color=Purple,fontWeight=FontWeight.Bold)}}
+                            Column(Modifier.weight(1f).padding(horizontal=10.dp)){
+                                Text(group.title,fontWeight=FontWeight.Bold,color=Color(0xFF2D2140))
+                                Text(when(group.type){"user"->"نام کاربری: @${group.description}";"video"->group.description.ifBlank{"ویدیو در گفتگو"};else->group.description.ifBlank{"گروه عمومی"}},fontSize=12.sp,color=Color.Gray,maxLines=2)
+                            }
+                            TextButton(onClick={onJoinGroup(group)},enabled=!busy){Text(when(group.type){"user"->"گفتگو";"video"->"بازکردن";else->"پیوستن"})}
                         }
                     }
                 }
@@ -1618,9 +1634,17 @@ private fun ChatsView(
     if(showSearchDialog){
         AlertDialog(
             onDismissRequest={showSearchDialog=false},
-            title={Text("جست‌وجو در گروه‌های عمومی")},
-            text={OutlinedTextField(groupQuery,{groupQuery=it},singleLine=true,placeholder={Text("نام گروه را بنویس")})},
-            confirmButton={TextButton(enabled=groupQuery.isNotBlank()&&!busy,onClick={onSearchGroups(groupQuery.trim());showSearchDialog=false}){Text("جست‌وجو")}},
+            title={Text("جست‌وجو")},
+            text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    FilterChip(selected=!videoSearchMode,onClick={videoSearchMode=false},label={Text("افراد و گروه‌ها")})
+                    FilterChip(selected=videoSearchMode,onClick={videoSearchMode=true},label={Text("ویدیوها")})
+                }
+                OutlinedTextField(groupQuery,{groupQuery=it},singleLine=true,modifier=Modifier.fillMaxWidth(),placeholder={Text(if(videoSearchMode)"عنوان یا کپشن ویدیو" else "شناسه گروه یا @نام‌کاربری")},leadingIcon={Icon(Icons.Default.Search,null,tint=Purple)})
+                Text(if(videoSearchMode)"ویدیوهای گفتگوهای موجود جست‌وجو می‌شوند." else "شناسه گروه یا نام کاربری را وارد کن؛ نتیجه را لمس کن تا وارد شوی.",fontSize=12.sp,color=Color.Gray)
+                if(busy)Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text("  دارم می‌گردم…",color=Purple,fontSize=13.sp)}
+            }},
+            confirmButton={TextButton(enabled=groupQuery.isNotBlank()&&!busy,onClick={onSearchGroups((if(videoSearchMode)"video:" else "")+groupQuery.trim());showSearchDialog=false}){Text("جست‌وجو")}},
             dismissButton={TextButton(onClick={showSearchDialog=false}){Text("لغو")}}
         )
     }
@@ -2691,7 +2715,7 @@ private fun ShowcaseView(posts:List<IopoShowcasePost>,status:String,busy:Boolean
    }
    }
   }}
-  VlaBottomBar("showcase",onChats,{},onSettings)
+  // نوار پایین در ویترین مخفی است؛ دکمهٔ برگشت گوشی به فهرست گفتگوها برمی‌گردد.
   if(showSaved&&posts.none{it.type=="post"&&it.saved})Text("هنوز پستی ذخیره نکردی.",Modifier.align(Alignment.CenterHorizontally).padding(20.dp),color=Purple)
   StatusLine(status)
  }
