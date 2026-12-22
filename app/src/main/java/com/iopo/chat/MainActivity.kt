@@ -1641,7 +1641,7 @@ private fun IopoSideDrawer(
             ){
                 Column(Modifier.fillMaxSize()){
                     Column(
-                        Modifier.fillMaxWidth().background(Color(0xFFFF9E1B)).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
+                        Modifier.fillMaxWidth().background(TgHeader).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
                     ){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             Box(
@@ -1727,26 +1727,16 @@ private fun GroupDirectoryView(
 
 @Composable
 private fun DrawerMenuItem(icon:String,title:String,subtitle:String,onClick:()->Unit){
-    Surface(
-        modifier=Modifier.fillMaxWidth().clickable(onClick=onClick),
-        shape=RoundedCornerShape(17.dp),
-        color=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.48f)
-    ){
-        Row(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(
-                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Pale),
-                contentAlignment=Alignment.Center
-            ){Text(icon,fontSize=21.sp)}
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)){
-                Text(title,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
-                Text(subtitle,color=Color.Gray,fontSize=11.sp)
+    Surface(modifier=Modifier.fillMaxWidth().clickable(onClick=onClick),color=Color.Transparent){
+        Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+            Text(icon,fontSize=21.sp,color=Color(0xFF708899),modifier=Modifier.width(38.dp),textAlign=TextAlign.Center)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center){
+                Text(title,fontWeight=FontWeight.Medium,fontSize=15.sp,color=MaterialTheme.colorScheme.onSurface)
+                if(subtitle.isNotBlank()) Text(subtitle,color=Color(0xFF87949E),fontSize=11.sp,maxLines=1)
             }
-            Text("‹",color=Purple,fontSize=25.sp)
         }
     }
 }
-
 @Composable
 private fun MenuView(
     email:String,chatCount:Int,onBack:()->Unit,onSettings:()->Unit,
