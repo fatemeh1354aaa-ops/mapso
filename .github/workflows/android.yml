@@ -10,8 +10,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout app and Telegram source
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify Telegram source checkout
+        run: |
+          test -f telegram-android-upstream/TMessagesProj/build.gradle
+          test -f telegram-android-upstream/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
