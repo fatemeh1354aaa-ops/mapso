@@ -557,12 +557,12 @@ class SupabaseApi {
         require(mime.startsWith("image/")||mime=="video/mp4"||mime=="video/webm"){"این نوع فایل پشتیبانی نمی‌شود."}
         require(bytes.isNotEmpty()&&bytes.size<=50*1024*1024){"حجم رسانه باید حداکثر ۵۰ مگابایت باشد."}
         val ext=when(mime){"image/png"->"png";"image/webp"->"webp";"video/mp4"->"mp4";"video/webm"->"webm";else->"jpg"}
-        val path="\${s.userId}/\${java.util.UUID.randomUUID()}.$ext"
-        storageRequest("POST","object/showcase-media/\${encodedPath(path)}",s,bytes,mime)
+        val path="${s.userId}/${java.util.UUID.randomUUID()}.$ext"
+        storageRequest("POST","object/showcase-media/${encodedPath(path)}",s,bytes,mime)
         return path
     }
     fun signedShowcaseMediaUrl(s:IopoSession,path:String):String{
-        val result=JSONObject(storageRequest("POST","object/sign/showcase-media/\${encodedPath(path)}",s,JSONObject().put("expiresIn",3600).toString().toByteArray(Charsets.UTF_8),"application/json"))
+        val result=JSONObject(storageRequest("POST","object/sign/showcase-media/${encodedPath(path)}",s,JSONObject().put("expiresIn",3600).toString().toByteArray(Charsets.UTF_8),"application/json"))
         val signed=result.optString("signedURL")
         return if(signed.startsWith("http"))signed else base+if(signed.startsWith("/"))"/storage/v1$signed" else "/storage/v1/$signed"
     }
@@ -584,7 +584,7 @@ class SupabaseApi {
         }
     }
     fun toggleShowcaseLike(s:IopoSession,itemId:String,liked:Boolean){
-        val id=URLEncoder.encode("eq.$itemId","UTF-8");val uid=URLEncoder.encode("eq.\${s.userId}","UTF-8")
+        val id=URLEncoder.encode("eq.$itemId","UTF-8");val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         if(liked)call("DELETE","/rest/v1/showcase_likes?item_id=$id&user_id=$uid",s.accessToken)
         else call("POST","/rest/v1/showcase_likes",s.accessToken,JSONObject().put("item_id",itemId).put("user_id",s.userId),"return=minimal")
     }
@@ -592,7 +592,7 @@ class SupabaseApi {
         val id=URLEncoder.encode("eq.$itemId","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/showcase_comments?select=id,user_id,body,created_at,reply_to_id&item_id=$id&order=created_at.asc",s.accessToken))
         return (0 until rows.length()).map{i->
-            val x=rows.getJSONObject(i);val uid=URLEncoder.encode("eq.\${x.getString("user_id")}","UTF-8")
+            val x=rows.getJSONObject(i);val uid=URLEncoder.encode("eq.${x.getString("user_id")}","UTF-8")
             val p=JSONArray(call("GET","/rest/v1/profiles?select=username,display_name&id=$uid&limit=1",s.accessToken)).optJSONObject(0)
             IopoShowcaseComment(x.getString("id"),p?.optString("username").orEmpty().ifBlank{"کاربر"},p?.optString("display_name").orEmpty().ifBlank{"کاربر"},x.optString("body"),x.optString("created_at"),x.optString("reply_to_id").takeIf{it.isNotBlank()&&it!="null"})
         }
