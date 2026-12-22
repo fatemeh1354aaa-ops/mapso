@@ -46,6 +46,15 @@ class SupabaseApi {
         } finally { c.disconnect() }
     }
 
+    fun signInAnonymously():IopoSession {
+        val result=JSONObject(call("POST","/auth/v1/signup",body=JSONObject().put("data",JSONObject())))
+        val user=result.optJSONObject("user")?:error("ساخت حساب مهمان ناموفق بود.")
+        val access=result.optString("access_token")
+        val refresh=result.optString("refresh_token")
+        if(access.isBlank()||refresh.isBlank())error("حساب مهمان ساخته شد اما نشست دریافت نشد.")
+        return IopoSession(access,refresh,user.getString("id"),null,true,null)
+    }
+
     fun sendMagicLink(email:String){
         val redirect=URLEncoder.encode("vlachat://login-callback","UTF-8")
         call("POST","/auth/v1/otp?redirect_to=$redirect",body=JSONObject().put("email",email.trim()).put("create_user",true))
@@ -78,12 +87,12 @@ class SupabaseApi {
         return JSONArray(call("GET","/rest/v1/profiles?select=id&id=$id&limit=1",s.accessToken)).length()>0
     }
 
-    fun saveProfile(s:IopoSession,name:String,username:String,phone:String){
+    fun saveProfile(s:IopoSession,name:String,username:String,bio:String){
+        require(name.trim().length in 2..40){"نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد."}
+        require(username.matches(Regex("^[A-Za-z0-9_]{3,24}$"))){"نام کاربری باید ۳ تا ۲۴ حرف انگلیسی، عدد یا زیرخط باشد."}
+        require(bio.length<=160){"بیوگرافی حداکثر ۱۶۰ نویسه باشد."}
         call("POST","/rest/v1/profiles?on_conflict=id",s.accessToken,
-            JSONObject().put("id",s.userId).put("display_name",name.trim()).put("username",username.trim().lowercase()),
-            "resolution=merge-duplicates,return=minimal")
-        call("POST","/rest/v1/private_profiles?on_conflict=user_id",s.accessToken,
-            JSONObject().put("user_id",s.userId).put("phone_e164",phone.trim()),
+            JSONObject().put("id",s.userId).put("display_name",name.trim()).put("username",username.trim().lowercase()).put("bio",bio.trim()),
             "resolution=merge-duplicates,return=minimal")
     }
 
