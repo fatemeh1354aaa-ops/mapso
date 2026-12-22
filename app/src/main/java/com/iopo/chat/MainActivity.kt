@@ -1549,19 +1549,12 @@ private fun ChatsView(
     }
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize().background(Color.White)){
-            AndroidView(
-                modifier=Modifier.fillMaxWidth().height(60.dp),
-                factory={context->
-                    val shell=LayoutInflater.from(context).inflate(R.layout.activity_main,null,false)
-                    shell.findViewById<LinearLayout>(R.id.topBar).apply {
-                        findViewById<android.widget.TextView>(R.id.tvHeaderTitle).text="vlachat"
-                        findViewById<android.widget.ImageView>(R.id.btnHeaderMenu).setOnClickListener{onMenu()}
-                        findViewById<android.widget.ImageView>(R.id.btnHeaderNotifications).setOnClickListener{onNotifications()}
-                        findViewById<android.widget.ImageView>(R.id.btnHeaderSearch).setOnClickListener{showSearchDialog=true}
-                        (parent as? android.view.ViewGroup)?.removeView(this)
-                    }
-                }
-            )
+            Row(Modifier.fillMaxWidth().height(58.dp).background(Color.White).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+                IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منوی اصلی",tint=TelegramBlue)}
+                Text("vlachat",Modifier.weight(1f),fontSize=21.sp,fontWeight=FontWeight.Bold,color=TelegramBlue)
+                IconButton(onClick={showSearchDialog=true}){Icon(Icons.Default.Search,"جست‌وجو",tint=Color(0xFF202124))}
+                IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color(0xFF202124))}
+            }
             if(connectionLabel.isNotBlank())Text(connectionLabel,Modifier.fillMaxWidth().background(Color.White).padding(start=14.dp,bottom=5.dp),fontSize=9.sp,color=Color.Gray,maxLines=1)
 
             if(publicGroups.isNotEmpty()){
@@ -1625,9 +1618,7 @@ private fun ChatsView(
             DropdownMenuItem(text={Text("گفتگوی خصوصی جدید")},onClick={showNewMenu=false;showDirectDialog=true})
             DropdownMenuItem(text={Text("گروه جدید")},onClick={showNewMenu=false;showCreateGroup=true})
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()){
-            VlaBottomBar("chats",{},onShowcase,onSettings)
-        }
+
     }
     if(showDirectDialog){
         AlertDialog(
