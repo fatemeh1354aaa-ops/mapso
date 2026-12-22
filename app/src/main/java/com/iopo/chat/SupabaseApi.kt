@@ -11,7 +11,7 @@ data class IopoShowcasePost(val id:String,val userId:String,val username:String,
 data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String,val replyToId:String?)
 
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
-data class IopoChat(val id:String,val title:String,val type:String,val description:String="",val avatarUrl:String?=null)
+data class IopoChat(val id:String,val title:String,val type:String,val description:String="",val avatarUrl:String?=null,val phone:String?=null)
 data class IopoChatFolder(val id:String,val name:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String,val online:Boolean=false)
@@ -149,8 +149,18 @@ class SupabaseApi {
     }
 
     fun searchDirectory(s:IopoSession,query:String):List<IopoChat>{
-        val q=query.trim().removePrefix("@")
-        if(q.isBlank()) return emptyList()
+        val raw=query.trim()
+        if(raw.isBlank()) return emptyList()
+        if(raw.matches(Regex("[+0-9() .-]{8,24}"))){
+            val rows=JSONArray(call("POST","/rest/v1/rpc/search_chat_phone",s.accessToken,JSONObject().put("p_phone",raw)))
+            return (0 until rows.length()).map{ i ->
+                val u=rows.getJSONObject(i)
+                val username=u.optString("username")
+                IopoChat(u.getString("user_id"),u.optString("display_name").ifBlank{username},"user",username,
+                    u.optString("avatar_url").takeIf{it.isNotBlank()&&it!="null"},u.optString("phone_e164").takeIf{it.isNotBlank()})
+            }
+        }
+        val q=raw.removePrefix("@")
         val term=URLEncoder.encode("ilike.*$q*","UTF-8")
         val results=mutableListOf<IopoChat>()
         val users=JSONArray(call("GET","/rest/v1/profiles?select=id,username,display_name&username=$term&order=username.asc&limit=20",s.accessToken))
@@ -168,8 +178,7 @@ class SupabaseApi {
                 if(username.isNotBlank()&&results.none{it.id==u.getString("id")})results.add(IopoChat(u.getString("id"),u.optString("display_name").ifBlank{username},"user",username))
             }
         }
-        val groups=searchPublicGroups(s,q)
-        results.addAll(groups)
+        results.addAll(searchPublicGroups(s,q))
         if(q.matches(Regex("[0-9a-fA-F-]{36}"))){
             val id=URLEncoder.encode("eq.$q","UTF-8")
             val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type,description,avatar_url&id=$id&chat_type=eq.group&visibility=eq.public&limit=1",s.accessToken))
@@ -336,10 +345,10 @@ class SupabaseApi {
             call("POST","/rest/v1/user_settings",s.accessToken,JSONObject().put("user_id",s.userId),"return=minimal")
         }
         val fresh=if(rows.length()==0)JSONObject() else rows.getJSONObject(0)
-        val p=JSONArray(call("GET","/rest/v1/private_profiles?select=phone_public&user_id=$uid&limit=1",s.accessToken))
+        val p=JSONArray(call("GET","/rest/v1/private_profiles?select=phone_visibility,phone_public&user_id=$uid&limit=1",s.accessToken))
         return IopoSettings(fresh.optBoolean("dark_mode",false),fresh.optBoolean("allow_calls",true),
             fresh.optBoolean("notify_messages",true),fresh.optBoolean("notify_calls",true),
-            p.optJSONObject(0)?.optBoolean("phone_public",false)?:false,
+            p.optJSONObject(0)?.optString("phone_visibility")=="chat_members",
             fresh.optBoolean("battery_saver",false),fresh.optBoolean("chat_folders_enabled",true),
             fresh.optBoolean("auto_download",false),fresh.optString("chat_wallpaper","purple"))
     }
