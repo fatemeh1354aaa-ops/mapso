@@ -108,6 +108,7 @@ import java.util.concurrent.Executors
 import java.io.File
 
 private val Purple=Color(0xFF6A1B9A)
+private val TelegramBlue=Color(0xFF3390EC)
 private val PurpleDark=Color(0xFF4A148C)
 private val PurpleLight=Color(0xFFE1BEE7)
 private val PurpleBg=Color.White
@@ -1564,11 +1565,11 @@ private fun ChatsView(
             if(connectionLabel.isNotBlank())Text(connectionLabel,Modifier.fillMaxWidth().background(Color.White).padding(start=14.dp,bottom=5.dp),fontSize=9.sp,color=Color.Gray,maxLines=1)
 
             if(publicGroups.isNotEmpty()){
-                Text(if(publicGroups.first().type=="video")"ویدیوهای پیدا شده" else "نتایج جست‌وجو",Modifier.padding(start=16.dp,top=8.dp,bottom=4.dp),fontWeight=FontWeight.Bold,color=Purple)
+                Text(if(publicGroups.first().type=="video")"ویدیوهای پیدا شده" else "نتایج جست‌وجو",Modifier.padding(start=16.dp,top=8.dp,bottom=4.dp),fontWeight=FontWeight.Bold,color=TelegramBlue)
                 publicGroups.forEach{group->
                     Card(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).clickable{selectedSearchResult=group},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
                         Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-                            Surface(shape=CircleShape,color=PurpleBg,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Text(if(group.type=="user")"@" else if(group.type=="video")"▶" else "👥",color=Purple,fontWeight=FontWeight.Bold)}}
+                            Surface(shape=CircleShape,color=PurpleBg,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Text(if(group.type=="user")"@" else if(group.type=="video")"▶" else "👥",color=TelegramBlue,fontWeight=FontWeight.Bold)}}
                             Column(Modifier.weight(1f).padding(horizontal=10.dp)){
                                 Text(group.title,fontWeight=FontWeight.Bold,color=Color(0xFF2D2140))
                             }
@@ -1582,7 +1583,7 @@ private fun ChatsView(
                 Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
                     (listOf("همه","خصوصی","گروه‌ها")+customFolders.map{it.name}).forEach{folder->
                         TextButton(onClick={selectedFolder=folder},contentPadding=PaddingValues(horizontal=13.dp,vertical=5.dp)){
-                            Text(folder,color=if(selectedFolder==folder)Purple else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal,fontSize=13.sp)
+                            Text(folder,color=if(selectedFolder==folder)TelegramBlue else Color.Gray,fontWeight=if(selectedFolder==folder)FontWeight.Bold else FontWeight.Normal,fontSize=13.sp)
                         }
                     }
                     TextButton(onClick={showFolderDialog=true},contentPadding=PaddingValues(horizontal=9.dp)){Text("＋",color=Color.White,fontSize=18.sp)}
@@ -1646,9 +1647,9 @@ private fun ChatsView(
                     FilterChip(selected=!videoSearchMode,onClick={videoSearchMode=false},label={Text("افراد و گروه‌ها")})
                     FilterChip(selected=videoSearchMode,onClick={videoSearchMode=true},label={Text("ویدیوها")})
                 }
-                OutlinedTextField(groupQuery,{groupQuery=it},singleLine=true,modifier=Modifier.fillMaxWidth(),placeholder={Text(if(videoSearchMode)"عنوان یا کپشن ویدیو" else "شناسه گروه یا @نام‌کاربری")},leadingIcon={Icon(Icons.Default.Search,null,tint=Purple)})
+                OutlinedTextField(groupQuery,{groupQuery=it},singleLine=true,modifier=Modifier.fillMaxWidth(),placeholder={Text(if(videoSearchMode)"عنوان یا کپشن ویدیو" else "شناسه گروه یا @نام‌کاربری")},leadingIcon={Icon(Icons.Default.Search,null,tint=TelegramBlue)})
                 Text(if(videoSearchMode)"ویدیوهای گفتگوهای موجود جست‌وجو می‌شوند." else "نام کاربری یا شماره تلفن را وارد کن؛ جست‌وجوی شماره فقط بین مخاطبان گفتگوی دونفره انجام می‌شود که نمایش شماره را روشن کرده‌اند.",fontSize=12.sp,color=Color.Gray)
-                if(busy)Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text("  دارم می‌گردم…",color=Purple,fontSize=13.sp)}
+                if(busy)Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text("  دارم می‌گردم…",color=TelegramBlue,fontSize=13.sp)}
             }},
             confirmButton={TextButton(enabled=groupQuery.isNotBlank()&&!busy,onClick={onSearchGroups((if(videoSearchMode)"video:" else "")+groupQuery.trim());showSearchDialog=false}){Text("جست‌وجو")}},
             dismissButton={TextButton(onClick={showSearchDialog=false}){Text("لغو")}}
@@ -1657,7 +1658,7 @@ private fun ChatsView(
     selectedSearchResult?.let{result->
         AlertDialog(
             onDismissRequest={selectedSearchResult=null},
-            title={Text(result.title,fontWeight=FontWeight.Bold,color=Purple)},
+            title={Text(result.title,fontWeight=FontWeight.Bold,color=TelegramBlue)},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(when(result.type){
                     "user"->"نام کاربری: @${result.description}"+(result.phone?.let{"\nشماره تلفن: $it"}?:"")
@@ -1666,7 +1667,7 @@ private fun ChatsView(
                 },color=Color.Gray)
                 if(result.type=="group"&&result.description.isNotBlank())Text(result.description)
                 if(result.type=="video"&&result.description.isNotBlank())Text(result.description)
-                if(result.type=="group")Text("برای دیدن پیام‌های گروه، اول باید عضو شوی.",fontSize=12.sp,color=Purple)
+                if(result.type=="group")Text("برای دیدن پیام‌های گروه، اول باید عضو شوی.",fontSize=12.sp,color=TelegramBlue)
             }},
             confirmButton={TextButton(enabled=!busy,onClick={
                 selectedSearchResult=null
@@ -1694,7 +1695,7 @@ private fun ChatsView(
             text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
                     if(groupAvatar!=null) AsyncImage(model=groupAvatar,contentDescription="عکس گروه",modifier=Modifier.size(76.dp).clip(CircleShape))
-                    else Box(Modifier.size(76.dp).clip(CircleShape).background(Pale),contentAlignment=Alignment.Center){Text("👥",fontSize=30.sp)}
+                    else Box(Modifier.size(76.dp).clip(CircleShape).background(Color(0xFFEAF3FC)),contentAlignment=Alignment.Center){Text("👥",fontSize=30.sp)}
                 }
                 OutlinedButton(onClick={groupImagePicker.launch(arrayOf("image/jpeg","image/png","image/webp"))},modifier=Modifier.fillMaxWidth()){Text(if(groupAvatar==null)"انتخاب عکس گروه" else "تغییر عکس گروه")}
                 OutlinedTextField(value=title,onValueChange={title=it},label={Text("نام گروه")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -1731,7 +1732,7 @@ private fun IopoSideDrawer(
             ){
                 Column(Modifier.fillMaxSize()){
                     Column(
-                        Modifier.fillMaxWidth().background(TgHeader).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
+                        Modifier.fillMaxWidth().background(TelegramBlue).padding(start=22.dp,end=18.dp,top=28.dp,bottom=22.dp)
                     ){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             Box(
@@ -1819,7 +1820,7 @@ private fun GroupDirectoryView(
 private fun DrawerMenuItem(icon:String,title:String,subtitle:String,onClick:()->Unit){
     Surface(modifier=Modifier.fillMaxWidth().clickable(onClick=onClick),color=Color.Transparent){
         Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-            Text(icon,fontSize=21.sp,color=Color(0xFF708899),modifier=Modifier.width(38.dp),textAlign=TextAlign.Center)
+            Text(icon,fontSize=21.sp,color=TelegramBlue,modifier=Modifier.width(38.dp),textAlign=TextAlign.Center)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center){
                 Text(title,fontWeight=FontWeight.Medium,fontSize=15.sp,color=MaterialTheme.colorScheme.onSurface)
                 if(subtitle.isNotBlank()) Text(subtitle,color=Color(0xFF87949E),fontSize=11.sp,maxLines=1)
@@ -1929,12 +1930,12 @@ private fun ChatView(
     val chatBackground=when(wallpaper){"white"->Color.White;"dark"->Color(0xFF17212B);else->TgChatBg}
     Column(Modifier.fillMaxSize().background(chatBackground)){
         Row(Modifier.fillMaxWidth().background(TgHeader).padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Purple)}
+            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=TelegramBlue)}
             if(searchQuery.isNotEmpty()){
                 OutlinedTextField(searchQuery,{searchQuery=it},Modifier.weight(1f),singleLine=true,placeholder={Text("جست‌وجو در پیام‌ها")})
-                TextButton(onClick={searchQuery=""}){Text("بستن",color=Purple)}
+                TextButton(onClick={searchQuery=""}){Text("بستن",color=TelegramBlue)}
             }else{
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Purple.copy(alpha=.10f)),contentAlignment=Alignment.Center){
+                Box(Modifier.size(40.dp).clip(CircleShape).background(TelegramBlue.copy(alpha=.10f)),contentAlignment=Alignment.Center){
                     Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=Color.White,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
                 }
                 Spacer(Modifier.width(9.dp))
@@ -1948,14 +1949,14 @@ private fun ChatView(
                         else -> try{"آخرین بازدید: "+java.text.SimpleDateFormat("yyyy/MM/dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(java.time.Instant.parse(presence.lastSeenAt).toEpochMilli()))}catch(_:Exception){"آفلاین"}
                     },color=Color.Gray,fontSize=10.sp)
                 }
-                IconButton(onClick={searchQuery=" "}){Icon(Icons.Default.Search,"جست‌وجو",tint=Purple)}
+                IconButton(onClick={searchQuery=" "}){Icon(Icons.Default.Search,"جست‌وجو",tint=TelegramBlue)}
             }
             if(chat.type=="direct"){
-                IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی دونفره",tint=Purple)}
-                IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری دونفره",tint=Purple)}
+                IconButton(onClick=onAudioCall){Icon(Icons.Default.Call,"تماس صوتی دونفره",tint=TelegramBlue)}
+                IconButton(onClick=onVideoCall){Icon(Icons.Default.Videocam,"تماس تصویری دونفره",tint=TelegramBlue)}
             }
             Box{
-                IconButton(onClick={chatMenu=true}){Text("⋮",color=Purple,fontSize=22.sp)}
+                IconButton(onClick={chatMenu=true}){Text("⋮",color=TelegramBlue,fontSize=22.sp)}
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
                     if(chat.type=="group"){
                         if(groupMembers.any{it.userId==myId && (it.role=="admin" || it.role=="owner")} ){
@@ -1984,7 +1985,7 @@ private fun ChatView(
                         shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(item.senderId==myId)16.dp else 4.dp,bottomEnd=if(item.senderId==myId)4.dp else 16.dp)
                     ){
                         Column(Modifier.widthIn(max=300.dp).padding(horizontal=11.dp,vertical=8.dp)){
-                            if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=Purple)
+                            if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=TelegramBlue)
                             when{
                                 item.deleted -> Text("این پیام حذف شده است",color=Color.Gray,fontSize=13.sp)
                                 item.type=="location" -> {
@@ -2003,14 +2004,14 @@ private fun ChatView(
                                     if(item.edited)Text("ویرایش‌شده",fontSize=10.sp,color=Color.Gray)
                                 }
                             }
-                            reactionSummaries[item.id]?.takeIf{it.isNotBlank()}?.let{Text(it,fontSize=11.sp,color=Purple,modifier=Modifier.padding(top=5.dp))}
-                            if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)Purple else Color.Gray,modifier=Modifier.align(Alignment.End))
+                            reactionSummaries[item.id]?.takeIf{it.isNotBlank()}?.let{Text(it,fontSize=11.sp,color=TelegramBlue,modifier=Modifier.padding(top=5.dp))}
+                            if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)TelegramBlue else Color.Gray,modifier=Modifier.align(Alignment.End))
                             if(item.type=="text"&&!item.deleted)TextButton(onClick={translatingItem=item;translationError="";translatedText=""}){Text("ترجمه",fontSize=11.sp)}
                         }
                     }
                     var menuExpanded by remember(item.id){mutableStateOf(false)}
                     Box{
-                        IconButton(onClick={menuExpanded=true}){Text("⋮",color=Purple,fontSize=20.sp)}
+                        IconButton(onClick={menuExpanded=true}){Text("⋮",color=TelegramBlue,fontSize=20.sp)}
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
                             DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
                             listOf("👍","❤️","😂","😮","😢","👏","🔥").forEach{emoji->
@@ -2030,7 +2031,7 @@ private fun ChatView(
         StatusLine(status)
         if(replyTarget!=null){
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                Text("پاسخ به: "+replyTarget.body.take(70),Modifier.weight(1f),fontSize=12.sp,color=Purple)
+                Text("پاسخ به: "+replyTarget.body.take(70),Modifier.weight(1f),fontSize=12.sp,color=TelegramBlue)
                 TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
             }
         }
@@ -2057,20 +2058,20 @@ private fun ChatView(
             }
             if(isRecording){
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text(if(voiceLocked)"ضبط قفل شده؛ برای ارسال لمس کن" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط؛ برای قفل به بالا بکش",color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else Purple,fontSize=12.sp)
+                    Text(if(voiceLocked)"ضبط قفل شده؛ برای ارسال لمس کن" else if(voiceDragX < -70f)"🗑 رها کن تا حذف شود" else if(voiceDragX > 70f)"➤ رها کن تا ارسال شود" else "● در حال ضبط؛ برای قفل به بالا بکش",color=if(voiceDragX < -70f)MaterialTheme.colorScheme.error else TelegramBlue,fontSize=12.sp)
                     AndroidView(
                         factory={context->AudioWaveView(context).apply{setRecording(true)}},
                         update={it.setRecording(true)},
                         modifier=Modifier.weight(1f).height(34.dp).padding(horizontal=8.dp)
                     )
-                    TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو",color=Purple)}
-                    if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال",color=Purple)}
+                    TextButton(onClick={onCancelRecording();voiceLocked=false;voiceDragX=0f;voiceDragY=0f}){Text("لغو",color=TelegramBlue)}
+                    if(voiceLocked)TextButton(onClick={onToggleRecording}){Text("ارسال",color=TelegramBlue)}
                 }
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 Box{
                     IconButton(onClick={attachmentMenu=true},enabled=!busy,modifier=Modifier.size(46.dp)){
-                        Text("📎",fontSize=23.sp,color=Purple)
+                        Text("📎",fontSize=23.sp,color=TelegramBlue)
                     }
                     DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
                         AndroidView(
@@ -2135,10 +2136,10 @@ private fun ChatView(
                         )
                     }
                 ){
-                    Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=if(voiceLocked)Color(0xFF20A56B) else Purple)
+                    Icon(if(draft.isNotBlank())Icons.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال پیام" else "برای ضبط نگه دار",tint=if(voiceLocked)Color(0xFF20A56B) else TelegramBlue)
                 }
             }
-            if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=Purple)
+            if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=TelegramBlue)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
                 Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=silentSend,onCheckedChange={silentSend=it});Text("ارسال بی‌صدا",fontSize=12.sp)}
                 TextButton(onClick={scheduleDialog=true},enabled=draft.isNotBlank()&&!busy){Text("🕒 زمان‌بندی")}
@@ -2148,15 +2149,15 @@ private fun ChatView(
     if(groupInfoVisible && chat.type=="group"){
         AlertDialog(
             onDismissRequest={groupInfoVisible=false},
-            title={Text("اطلاعات گروه",fontWeight=FontWeight.Bold,color=Purple)},
+            title={Text("اطلاعات گروه",fontWeight=FontWeight.Bold,color=TelegramBlue)},
             text={Column(Modifier.heightIn(max=430.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(chat.title,fontSize=18.sp,fontWeight=FontWeight.Bold)
                 Text(if(chat.description.isBlank())"هنوز معرفی‌ای برای این گروه نوشته نشده." else chat.description,color=Color.DarkGray)
-                Text("اعضا: ${groupMembers.size}",color=Purple,fontWeight=FontWeight.SemiBold)
+                Text("اعضا: ${groupMembers.size}",color=TelegramBlue,fontWeight=FontWeight.SemiBold)
                 groupMembers.forEach{member->
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Text(member.displayName.ifBlank{member.username.ifBlank{"کاربر"}},Modifier.weight(1f))
-                        Text(when(member.role){"owner"->"سازنده";"admin"->"مدیر";else->"عضو"},fontSize=11.sp,color=Purple)
+                        Text(when(member.role){"owner"->"سازنده";"admin"->"مدیر";else->"عضو"},fontSize=11.sp,color=TelegramBlue)
                         if(member.online)Text("  آنلاین",fontSize=10.sp,color=Color(0xFF168A55))
                     }
                 }
