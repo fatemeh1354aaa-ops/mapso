@@ -171,7 +171,7 @@ class MainActivity:ComponentActivity(){
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
-                            groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole)
+                            groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite)
                         else -> ChatsView(chats,publicGroupResults,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
@@ -550,6 +550,20 @@ class MainActivity:ComponentActivity(){
         val s=session?:return;val chat=active?:return
         if(chat.type!="direct")return
         worker.execute{try{val peer=api.chatMemberIds(s,chat.id).firstOrNull{it!=s.userId}?:error("عضو گفتگو پیدا نشد.");api.reportUser(s,peer,reason,details);runOnUiThread{status="گزارش ارسال شد؛ ممنون که اطلاع دادی."}}catch(e:Exception){runOnUiThread{status=e.message?:"ارسال گزارش ناموفق بود"}}}
+    }
+
+    private fun reactToMessage(item:IopoMessage,emoji:String){
+        val s=session?:return
+        worker.execute{try{api.setReaction(s,item.id,emoji);runOnUiThread{status="واکنش ثبت شد."}}catch(e:Exception){runOnUiThread{status=e.message?:"ثبت واکنش ناموفق بود"}}}
+    }
+
+    private fun createCurrentGroupInvite(){
+        val s=session?:return;val chat=active?:return
+        if(chat.type!="group")return
+        worker.execute{try{
+            val link=api.createGroupInvite(s,chat.id)
+            runOnUiThread{status="لینک دعوت گروه:\n$link"}
+        }catch(e:Exception){runOnUiThread{status=e.message?:"ساخت لینک دعوت ناموفق بود"}}}
     }
 
     private fun openProfile(){
@@ -1489,7 +1503,8 @@ private fun ChatView(
     onOpenLocation:(IopoMessage)->Unit,replyTarget:IopoMessage?,
     onEdit:(IopoMessage,String)->Unit,onDelete:(IopoMessage)->Unit,onReply:(IopoMessage)->Unit,onForward:(IopoMessage,IopoChat)->Unit,isRecording:Boolean,onToggleRecording:()->Unit,
     onAddGroupMember:(String)->Unit,onBlockPeer:()->Unit,onReportPeer:(String,String)->Unit,
-    peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit
+    peerBlocked:Boolean,onUnblockPeer:()->Unit,groupMembers:List<IopoGroupMember>,onLoadGroupMembers:()->Unit,onRemoveGroupMember:(String)->Unit,onSetGroupMemberRole:(String,String)->Unit,
+    onReact:(IopoMessage,String)->Unit,onCreateInvite:()->Unit
 ){
     var draft by remember{mutableStateOf("")}
     var chatMenu by remember{mutableStateOf(false)}
@@ -1545,6 +1560,7 @@ private fun ChatView(
                         if(groupMembers.any{it.userId==myId && (it.role=="admin" || it.role=="owner")} ){
                             DropdownMenuItem(text={Text("مشاهده اعضای گروه")},onClick={chatMenu=false;onLoadGroupMembers();groupDialog=true})
                             DropdownMenuItem(text={Text("افزودن عضو")},onClick={chatMenu=false;memberDialog=true})
+                            DropdownMenuItem(text={Text("ساخت لینک دعوت")},onClick={chatMenu=false;onCreateInvite()})
                         }
                     }else{
                         DropdownMenuItem(text={Text("گزارش کاربر")},onClick={chatMenu=false;reportDialog=true})
@@ -1595,6 +1611,9 @@ private fun ChatView(
                         IconButton(onClick={menuExpanded=true}){Text("⋮",color=Purple,fontSize=20.sp)}
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
                             DropdownMenuItem(text={Text("پاسخ")},onClick={menuExpanded=false;onReply(item)})
+                            listOf("👍","❤️","😂","😮","😢","👏","🔥").forEach{emoji->
+                                DropdownMenuItem(text={Text("$emoji واکنش")},onClick={menuExpanded=false;onReact(item,emoji)})
+                            }
                             if(item.type=="text"&&!item.deleted)DropdownMenuItem(text={Text("هدایت")},onClick={menuExpanded=false;forwardingItem=item})
                             if(item.senderId==myId&&!item.deleted){
                                 DropdownMenuItem(text={Text("ویرایش")},onClick={menuExpanded=false;editing=item;editDraft=item.body})
