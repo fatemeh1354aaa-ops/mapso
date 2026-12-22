@@ -1571,7 +1571,6 @@ private fun ChatsView(
                             Surface(shape=CircleShape,color=PurpleBg,modifier=Modifier.size(42.dp)){Box(contentAlignment=Alignment.Center){Text(if(group.type=="user")"@" else if(group.type=="video")"▶" else "👥",color=Purple,fontWeight=FontWeight.Bold)}}
                             Column(Modifier.weight(1f).padding(horizontal=10.dp)){
                                 Text(group.title,fontWeight=FontWeight.Bold,color=Color(0xFF2D2140))
-                    "user"->"نام کاربری: @${result.description}" + (result.phone?.let{"\nشماره تلفن: $it"} ?: "")
                             }
                             TextButton(onClick={selectedSearchResult=group},enabled=!busy){Text("مشاهده")}
                         }
@@ -1661,7 +1660,7 @@ private fun ChatsView(
             title={Text(result.title,fontWeight=FontWeight.Bold,color=Purple)},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(when(result.type){
-                    "user"->"نام کاربری: @${result.description}"+(result.phone?.let{"\nشماره تلفن: $it"}?:"")"
+                    "user"->"نام کاربری: @${result.description}"+(result.phone?.let{"\nشماره تلفن: $it"}?:"")
                     "video"->"ویدیویی از گفتگوی «${result.title}»"
                     else->"گروه عمومی"
                 },color=Color.Gray)
