@@ -93,7 +93,8 @@ class WebRtcCallManager(
             .createPeerConnectionFactory()
 
         val iceServers = mutableListOf(
-            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
         )
         val turnUrls=BuildConfig.TURN_URL.split(",").map{it.trim()}.filter{it.startsWith("turn:")||it.startsWith("turns:")}
         if(turnUrls.isNotEmpty()&&BuildConfig.TURN_USERNAME.isNotBlank()&&BuildConfig.TURN_CREDENTIAL.isNotBlank()){
@@ -166,6 +167,10 @@ class WebRtcCallManager(
 
     fun setCameraEnabled(enabled: Boolean) {
         localVideo?.setEnabled(enabled)
+    }
+
+    fun setSpeakerEnabled(enabled: Boolean) {
+        audioManager.isSpeakerphoneOn = enabled
     }
 
     fun createOffer(onSdp: (String, String) -> Unit, onError: (String) -> Unit) {
