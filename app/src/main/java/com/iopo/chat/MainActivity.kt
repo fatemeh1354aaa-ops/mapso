@@ -2550,63 +2550,79 @@ private fun SettingsView(
 ){
     var page by remember{mutableStateOf("")}
     val context=LocalContext.current
-    val entries=listOf(
-        Triple("🔒","حریم خصوصی","نمایش شماره تلفن و اطلاعات حساب"),
-        Triple("🔔","اعلان‌ها","پیام‌ها و تماس‌ها"),
-        Triple("🎨","ظاهر برنامه","حالت روشن و تاریک"),
-        Triple("🗂","پوشه گفتگوها","مرتب‌سازی گفتگوها"),
-        Triple("💾","داده‌ها و ذخیره‌سازی","دانلودها و حافظه موقت"),
-        Triple("🖼","پس‌زمینه گفتگوها","ظاهر صفحه‌های گفتگو"),
-        Triple("🔋","ذخیره باتری","فعالیت‌های پس‌زمینه")
-    )
-    val ink=Color(0xFF202A35)
-    val muted=Color(0xFF77838F)
+    val ink=Color(0xFF222222)
+    val muted=Color(0xFF707579)
     val blue=Color(0xFF3390EC)
-    Column(Modifier.fillMaxSize().background(Color(0xFFF4F6F8))){
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=8.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+    val groups=listOf(
+        "حساب کاربری" to listOf(Triple("👤","اطلاعات حساب","پروفایل و شماره تلفن")),
+        "تنظیمات" to listOf(
+            Triple("🔔","اعلان‌ها","پیام‌ها و تماس‌ها"),
+            Triple("🔒","حریم خصوصی","نمایش شماره و اطلاعات حساب"),
+            Triple("🎨","ظاهر برنامه","حالت روشن و تاریک")
+        ),
+        "گفتگوها" to listOf(
+            Triple("🗂","پوشه گفتگوها","مرتب‌سازی گفتگوها"),
+            Triple("🖼","پس‌زمینه گفتگوها","پس‌زمینه صفحه چت")
+        ),
+        "داده‌ها و ذخیره‌سازی" to listOf(
+            Triple("💾","داده‌ها و ذخیره‌سازی","دانلود خودکار و حافظه موقت"),
+            Triple("🔋","ذخیره باتری","فعالیت‌های پس‌زمینه")
+        )
+    )
+    Column(Modifier.fillMaxSize().background(Color(0xFFF0F2F5))){
+        Row(Modifier.fillMaxWidth().height(56.dp).background(blue).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={if(page.isNotBlank())page="" else onBack()}){
-                Icon(Icons.Default.ArrowBack,contentDescription="بازگشت",tint=blue)
+                Icon(Icons.Default.ArrowBack,contentDescription="بازگشت",tint=Color.White)
             }
-            Text(if(page.isBlank())"تنظیمات" else page,color=ink,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
+            Text(if(page.isBlank())"تنظیمات" else page,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Medium)
         }
         if(page.isBlank()){
-            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=20.dp)){
+            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=24.dp)){
                 item{
-                    Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=8.dp).background(Color.White).clickable(onClick=onOpenProfile).padding(horizontal=18.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically){
-                        Box(Modifier.size(62.dp).clip(CircleShape).background(Color(0xFFDCEBFA)),contentAlignment=Alignment.Center){
-                            Text(phone.takeLast(2).ifBlank{"V"},fontSize=22.sp,fontWeight=FontWeight.Bold,color=blue)
+                    Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp).background(Color.White)
+                        .clickable(onClick=onOpenProfile).padding(horizontal=16.dp,vertical=17.dp),
+                        verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0xFFDCEBFA)),contentAlignment=Alignment.Center){
+                            Text(phone.takeLast(2).ifBlank{"V"},fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=blue)
                         }
-                        Column(Modifier.weight(1f).padding(start=14.dp)){
+                        Column(Modifier.weight(1f).padding(start=15.dp)){
                             Text("حساب کاربری",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                            Text(phone.ifBlank{"ویرایش نام و تصویر پروفایل"},fontSize=13.sp,color=muted)
+                            Text(phone.ifBlank{"ویرایش نام و تصویر پروفایل"},fontSize=14.sp,color=muted)
                         }
-                        Icon(Icons.Default.ArrowForward,contentDescription=null,tint=muted)
+                        Text("›",fontSize=28.sp,color=muted)
                     }
-                    Text("تنظیمات",Modifier.padding(start=18.dp,top=18.dp,bottom=8.dp),fontSize=13.sp,color=muted)
                 }
-                items(entries){entry->
-                    Row(Modifier.fillMaxWidth().animateItem().background(Color.White).clickable{page=entry.second}.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
-                        Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFEAF3FC)),contentAlignment=Alignment.Center){Text(entry.first,fontSize=19.sp)}
-                        Column(Modifier.weight(1f).padding(start=14.dp)){
-                            Text(entry.second,fontSize=16.sp,color=ink,fontWeight=FontWeight.Medium)
-                            Text(entry.third,fontSize=12.sp,color=muted)
-                        }
-                        Icon(Icons.Default.ArrowForward,contentDescription=null,tint=Color(0xFF9AA5AF),modifier=Modifier.size(18.dp))
+                groups.drop(1).forEach{(heading,entries)->
+                    item{
+                        Text(heading,Modifier.fillMaxWidth().padding(start=16.dp,top=17.dp,bottom=7.dp),fontSize=14.sp,color=blue,fontWeight=FontWeight.Medium)
                     }
-                    Divider(color=Color(0xFFF0F2F4),thickness=1.dp,modifier=Modifier.padding(start=70.dp))
+                    items(entries){entry->
+                        Row(Modifier.fillMaxWidth().background(Color.White).clickable{page=entry.second}
+                            .padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFEAF3FC)),contentAlignment=Alignment.Center){
+                                Text(entry.first,fontSize=19.sp)
+                            }
+                            Column(Modifier.weight(1f).padding(start=14.dp)){
+                                Text(entry.second,fontSize=16.sp,color=ink)
+                                Text(entry.third,fontSize=12.sp,color=muted)
+                            }
+                            Text("›",fontSize=25.sp,color=Color(0xFF9AA5AF))
+                        }
+                        Divider(color=Color(0xFFECEFF1),thickness=.7.dp,modifier=Modifier.padding(start=68.dp))
+                    }
                 }
                 item{
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth().background(Color.White).clickable{page="خروج از حساب"}.padding(18.dp),verticalAlignment=Alignment.CenterVertically){
+                    Spacer(Modifier.height(9.dp))
+                    Row(Modifier.fillMaxWidth().background(Color.White).clickable{page="خروج از حساب"}.padding(horizontal=16.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
                         Text("↪",fontSize=22.sp,color=Color(0xFFE05252),modifier=Modifier.width(38.dp))
                         Text("خروج از حساب",fontSize=16.sp,color=Color(0xFFE05252),modifier=Modifier.weight(1f))
-                        Icon(Icons.Default.ArrowForward,contentDescription=null,tint=muted,modifier=Modifier.size(18.dp))
+                        Text("›",fontSize=25.sp,color=muted)
                     }
                     StatusLine(if(busy)"در حال ذخیره…" else status)
                 }
             }
         }else{
-            Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 when(page){
                     "حریم خصوصی"->{
                         Text("شماره تلفن",fontWeight=FontWeight.SemiBold,color=blue)
@@ -2662,7 +2678,6 @@ private fun SettingsView(
         }
     }
 }
-
 @Composable
 private fun SettingSwitch(label:String,checked:Boolean,onChange:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
