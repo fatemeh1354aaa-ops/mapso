@@ -549,16 +549,15 @@ class MainActivity:ComponentActivity(){
                 if(blocked){
                     runOnUiThread{messages=emptyList();replyTarget=null;activePeerBlocked=true;busy=false;status="این کاربر را مسدود کرده‌ای؛ برای ادامه گفتگو از منو رفع مسدودی کن."}
                 }else{
-                    val rows=api.messages(s,chat.id)
-                    val members=if(chat.type=="group")api.groupMembers(s,chat.id) else emptyList()
                     if(chat.type=="direct"){
                         api.markChatDelivered(s,chat.id)
                         api.markChatRead(s,chat.id)
                     }
-                    val refreshed=if(chat.type=="direct")api.messages(s,chat.id) else rows
+                    val rows=api.messages(s,chat.id)
+                    val members=if(chat.type=="group")api.groupMembers(s,chat.id) else emptyList()
                     val presence=peer?.let{api.presence(s,it)}
                     val reactions=api.reactionSummary(s,chat.id)
-                    runOnUiThread{messages=refreshed;reactionSummaries=reactions;peerPresence=presence;groupMemberItems=members;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
+                    runOnUiThread{messages=rows;reactionSummaries=reactions;peerPresence=presence;groupMemberItems=members;replyTarget=null;activePeerBlocked=false;busy=false;status=""};autoDownloadAttachments(rows,s)
                 }
             }catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"دریافت پیام‌ها ناموفق بود"}}
         }
