@@ -15,7 +15,7 @@ data class IopoChat(val id:String,val title:String,val type:String,val descripti
 data class IopoChatFolder(val id:String,val name:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String,val online:Boolean=false)
-data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false)
+data class IopoMessage(val id:String,val senderId:String,val body:String,val type:String="text",val attachmentPath:String?=null,val mimeType:String?=null,val replyToId:String?=null,val replyBody:String?=null,val edited:Boolean=false,val deleted:Boolean=false,val readByPeer:Boolean=false,val delivered:Boolean=false)
 data class IopoSettings(val darkMode:Boolean=false,val allowCalls:Boolean=true,val notifyMessages:Boolean=true,val notifyCalls:Boolean=true,val phonePublic:Boolean=false,val batterySaver:Boolean=false,val chatFoldersEnabled:Boolean=true,val autoDownload:Boolean=false,val chatWallpaper:String="white")
 data class IopoNotification(val id:String,val type:String,val preview:String,val chatId:String?,val read:Boolean)
 data class IopoDeviceSession(val deviceId:String,val deviceName:String,val createdAt:String,val lastSeenAt:String,val isPrimary:Boolean)
@@ -241,7 +241,7 @@ class SupabaseApi {
 
     fun messages(s:IopoSession,chatId:String):List<IopoMessage>{
         val chat=URLEncoder.encode("eq.$chatId","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,attachments(object_path,mime_type),reads:message_reads(user_id)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
+        val rows=JSONArray(call("GET","/rest/v1/messages?select=id,sender_id,body,message_type,reply_to_id,edited_at,deleted_for_everyone_at,delivered_at,attachments(object_path,mime_type),reads:message_reads(user_id)&chat_id=$chat&order=created_at.asc&limit=200",s.accessToken))
         val replyIds=(0 until rows.length()).mapNotNull{rows.getJSONObject(it).optString("reply_to_id").takeIf{v->v.isNotBlank()&&v!="null"}}.distinct()
         val replyBodies=if(replyIds.isEmpty())emptyMap() else {
             val inValue=URLEncoder.encode("("+replyIds.joinToString(",")+")","UTF-8")
@@ -256,8 +256,13 @@ class SupabaseApi {
                 x.optString("message_type","text"),a?.optString("object_path"),a?.optString("mime_type"),
                 x.optString("reply_to_id").takeIf{it.isNotBlank()},
                 x.optString("reply_to_id").takeIf{it.isNotBlank()&&it!="null"}?.let{replyBodies[it]?.takeIf{body->body.isNotBlank()}},
-                !x.isNull("edited_at"),!x.isNull("deleted_for_everyone_at"),(x.optJSONArray("reads")?.let{reads->(0 until reads.length()).any{reads.getJSONObject(it).optString("user_id")!=s.userId}}?:false))
+                !x.isNull("edited_at"),!x.isNull("deleted_for_everyone_at"),(x.optJSONArray("reads")?.let{reads->(0 until reads.length()).any{reads.getJSONObject(it).optString("user_id")!=s.userId}}?:false),!x.isNull("delivered_at"))
         }
+    }
+
+    fun markChatDelivered(s:IopoSession,chatId:String){
+        call("POST","/rest/v1/rpc/mark_chat_delivered",s.accessToken,
+            JSONObject().put("p_chat_id",chatId))
     }
 
     fun markChatRead(s:IopoSession,chatId:String){

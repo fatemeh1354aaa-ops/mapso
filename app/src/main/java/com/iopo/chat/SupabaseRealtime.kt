@@ -73,6 +73,8 @@ class SupabaseRealtime(
             if (chatId != null) {
                 changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
                     .put("table", "messages").put("filter", "chat_id=eq.$chatId"))
+                changes.put(JSONObject().put("event", "UPDATE").put("schema", "public")
+                    .put("table", "messages").put("filter", "chat_id=eq.$chatId"))
             }
             changes.put(JSONObject().put("event", "INSERT").put("schema", "public")
                 .put("table", "call_signals").put("filter", "recipient_id=eq.${session.userId}"))

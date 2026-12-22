@@ -518,7 +518,10 @@ class MainActivity:ComponentActivity(){
                                     messages=latestMessages
                                 }
                             }
-                            if(appVisible && active?.type=="direct")api.markChatRead(s,current)
+                            if(appVisible && active?.type=="direct"){
+                                api.markChatDelivered(s,current)
+                                api.markChatRead(s,current)
+                            }
                             autoDownloadAttachments(latestMessages,s)
                         }
                     }catch(_:Exception){}
@@ -548,7 +551,10 @@ class MainActivity:ComponentActivity(){
                 }else{
                     val rows=api.messages(s,chat.id)
                     val members=if(chat.type=="group")api.groupMembers(s,chat.id) else emptyList()
-                    if(chat.type=="direct")api.markChatRead(s,chat.id)
+                    if(chat.type=="direct"){
+                        api.markChatDelivered(s,chat.id)
+                        api.markChatRead(s,chat.id)
+                    }
                     val refreshed=if(chat.type=="direct")api.messages(s,chat.id) else rows
                     val presence=peer?.let{api.presence(s,it)}
                     val reactions=api.reactionSummary(s,chat.id)
@@ -2160,7 +2166,7 @@ private fun ChatView(
                             if(item.senderId==myId && chat.type=="direct"){
                                 Row(Modifier.align(Alignment.End),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
                                     Text(if(item.edited)"ویرایش شد" else "",fontSize=9.sp,color=Color.Gray)
-                                    Text(if(item.readByPeer)"✓✓" else "✓",fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(item.readByPeer)TelegramBlue else Color.Gray)
+                                    Text(if(item.readByPeer||item.delivered)"✓✓" else "✓",fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(item.readByPeer)TelegramBlue else Color.Gray)
                                 }
                             }
                         }
