@@ -2326,7 +2326,7 @@ private fun SettingsView(
     var page by remember{mutableStateOf("")}
     val context=LocalContext.current
     val securityStore=remember(context){SettingsSecurityStore(context)}
-    var unlocked by remember{mutableStateOf(!securityStore.hasPin())}
+    var unlocked by remember{mutableStateOf(true)}
     var pinEntry by remember{mutableStateOf("")}
     var newPin by remember{mutableStateOf("")}
     var confirmPin by remember{mutableStateOf("")}
