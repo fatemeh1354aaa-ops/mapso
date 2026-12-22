@@ -10,6 +10,9 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
 import android.content.Intent
@@ -129,6 +132,8 @@ class MainActivity:ComponentActivity(){
     private var voiceRecorder:MediaRecorder?=null
     private var voiceFile:File?=null
     private var status by mutableStateOf("")
+    private var connectionLabel by mutableStateOf("درحال اتصال")
+    private var networkCallback:ConnectivityManager.NetworkCallback?=null
     private var chats by mutableStateOf<List<IopoChat>>(emptyList())
     private var publicGroupResults by mutableStateOf<List<IopoChat>>(emptyList())
     private var publicDirectory by mutableStateOf<List<IopoPublicGroup>>(emptyList())
@@ -189,6 +194,7 @@ class MainActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         hideNavigationBar()
+        watchNetworkConnection()
         store=SecureSessionStore(this)
         localDeviceId=getSharedPreferences("iopo_device",MODE_PRIVATE).getString("id",null)?:java.util.UUID.randomUUID().toString().also{getSharedPreferences("iopo_device",MODE_PRIVATE).edit().putString("id",it).apply()}
         session=store.load()
@@ -241,7 +247,7 @@ class MainActivity:ComponentActivity(){
                             reactionSummaries,::scheduleCurrentMessage,
                             ::addGroupMember,::blockCurrentPeer,::reportCurrentPeer,activePeerBlocked,::unblockCurrentPeer,
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite)
-                        else -> ChatsView(chats,publicGroupResults,status,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,customFolders,folderMemberships,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
+                        else -> ChatsView(chats,publicGroupResults,status,connectionLabel,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,customFolders,folderMemberships,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
                             ::createChatFolder,::addChatToFolder,::deleteChatFolder,{showcaseScreen=true;loadShowcase()},
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
@@ -272,6 +278,28 @@ class MainActivity:ComponentActivity(){
         }
     }
 
+    private fun watchNetworkConnection(){
+        val manager=getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        fun refresh(){
+            val capabilities=manager.getNetworkCapabilities(manager.activeNetwork)
+            val validated=capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)==true && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            runOnUiThread{connectionLabel=if(validated)"" else "در انتظار شبکه؛ اینترنت را روشن کن یا فیلترشکن را وصل کن"}
+        }
+        val callback=object:ConnectivityManager.NetworkCallback(){
+            override fun onAvailable(network:Network){refresh()}
+            override fun onLost(network:Network){refresh()}
+            override fun onCapabilitiesChanged(network:Network,capabilities:NetworkCapabilities){refresh()}
+        }
+        networkCallback=callback
+        try{manager.registerDefaultNetworkCallback(callback)}catch(_:Exception){}
+        refresh()
+    }
+
+    override fun onDestroy(){
+        try{networkCallback?.let{(getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)}}catch(_:Exception){}
+        networkCallback=null
+        super.onDestroy()
+    }
     override fun onWindowFocusChanged(hasFocus:Boolean){
         super.onWindowFocusChanged(hasFocus)
         if(hasFocus) hideNavigationBar()
@@ -1433,7 +1461,7 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,
 
 @Composable
 private fun ChatsView(
-    chats:List<IopoChat>,publicGroups:List<IopoChat>,status:String,busy:Boolean,unread:Int,foldersEnabled:Boolean,
+    chats:List<IopoChat>,publicGroups:List<IopoChat>,status:String,connectionLabel:String,busy:Boolean,unread:Int,foldersEnabled:Boolean,
     customFolders:List<IopoChatFolder>,folderMemberships:Map<String,Set<String>>,
     onOpen:(IopoChat)->Unit,onCreate:(String,Uri?)->Unit,onCreateDirect:(String)->Unit,onSearchGroups:(String)->Unit,onJoinGroup:(IopoChat)->Unit,
     onCreateFolder:(String)->Unit,onAddToFolder:(String,String)->Unit,onDeleteFolder:(String)->Unit,onShowcase:()->Unit,
@@ -1459,7 +1487,10 @@ private fun ChatsView(
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize()){
             Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=14.dp, vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-                Text("vlachat",color=Purple,fontWeight=FontWeight.Bold,fontSize=23.sp,modifier=Modifier.weight(1f))
+                Column(Modifier.weight(1f)){
+                    Text("vlachat",color=Purple,fontWeight=FontWeight.Bold,fontSize=23.sp)
+                    if(connectionLabel.isNotBlank())Text(connectionLabel,fontSize=10.sp,color=Color(0xFF7C8791),maxLines=1)
+                }
                 IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color.DarkGray)}
                 IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منو",tint=Color.DarkGray)}
             }
