@@ -1641,7 +1641,7 @@ private fun ChatsView(
                         ChatModel(
                             chat.id,
                             chat.title,
-                            if(chat.type=="group")"گروه · برای دیدن پیام‌ها وارد شو" else "گفتگوی خصوصی",
+                            if(chat.type=="group")"گروه" else "",
                             "",
                             0,
                             chat.type=="group"
