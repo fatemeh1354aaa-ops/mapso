@@ -2120,6 +2120,16 @@ private fun ChatView(
                         shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(item.senderId==myId)16.dp else 5.dp,bottomEnd=if(item.senderId==myId)5.dp else 16.dp)
                     ){
                         Column(Modifier.widthIn(max=310.dp).animateContentSize(animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMediumLow)).padding(horizontal=12.dp,vertical=7.dp)){
+                            if(chat.type=="group" && item.senderId!=myId){
+                                val sender=groupMembers.firstOrNull{it.userId==item.senderId}
+                                Text(
+                                    sender?.displayName?.ifBlank{sender.username}?.ifBlank{"کاربر"} ?: "کاربر",
+                                    color=TelegramBlue,
+                                    fontSize=12.sp,
+                                    fontWeight=FontWeight.SemiBold,
+                                    modifier=Modifier.padding(bottom=3.dp)
+                                )
+                            }
                             if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=TelegramBlue)
                             when{
                                 item.deleted -> Text("این پیام حذف شده است",color=Color.Gray,fontSize=13.sp)
