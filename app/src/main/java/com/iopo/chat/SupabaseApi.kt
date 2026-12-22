@@ -11,7 +11,7 @@ data class IopoShowcasePost(val id:String,val userId:String,val username:String,
 data class IopoShowcaseComment(val id:String,val username:String,val displayName:String,val body:String,val createdAt:String,val replyToId:String?)
 
 data class IopoSession(val accessToken:String,val refreshToken:String,val userId:String,val email:String?,val emailVerified:Boolean=false,val pendingEmail:String?=null)
-data class IopoChat(val id:String,val title:String,val type:String)
+data class IopoChat(val id:String,val title:String,val type:String,val description:String="",val avatarUrl:String?=null)
 data class IopoChatFolder(val id:String,val name:String)
 data class IopoPublicGroup(val id:String,val title:String,val memberCount:Int,val onlineCount:Int,val isMember:Boolean)
 data class IopoGroupMember(val userId:String,val username:String,val displayName:String,val role:String,val online:Boolean=false)
@@ -132,8 +132,8 @@ class SupabaseApi {
         val m=JSONArray(call("GET","/rest/v1/chat_members?select=chat_id&user_id=$uid",s.accessToken))
         if(m.length()==0)return emptyList()
         val ids=(0 until m.length()).map{m.getJSONObject(it).getString("chat_id")}.joinToString(",")
-        val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type&id=in.($ids)&order=created_at.desc",s.accessToken))
-        return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoChat(x.getString("id"),x.optString("title").ifBlank{"گفتگو"},x.getString("chat_type"))}
+        val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type,description,avatar_url&id=in.($ids)&order=created_at.desc",s.accessToken))
+        return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoChat(x.getString("id"),x.optString("title").ifBlank{"گفتگو"},x.getString("chat_type"),x.optString("description"),x.optString("avatar_url").takeIf{it.isNotBlank()&&it!="null"})}
     }
 
     fun publicGroups(s:IopoSession):List<IopoPublicGroup>{
@@ -147,8 +147,8 @@ class SupabaseApi {
 
     fun searchPublicGroups(s:IopoSession,query:String):List<IopoChat>{
         val term=URLEncoder.encode("ilike.*${query.trim()}*","UTF-8")
-        val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type&chat_type=eq.group&visibility=eq.public&title=$term&order=created_at.desc&limit=40",s.accessToken))
-        return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoChat(x.getString("id"),x.optString("title").ifBlank{"گروه"},"group")}
+        val rows=JSONArray(call("GET","/rest/v1/chats?select=id,title,chat_type,description,avatar_url&chat_type=eq.group&visibility=eq.public&title=$term&order=created_at.desc&limit=40",s.accessToken))
+        return (0 until rows.length()).map{val x=rows.getJSONObject(it);IopoChat(x.getString("id"),x.optString("title").ifBlank{"گروه"},"group",x.optString("description"),x.optString("avatar_url").takeIf{it.isNotBlank()&&it!="null"})}
     }
 
     fun joinPublicGroup(s:IopoSession,chatId:String){
@@ -372,19 +372,33 @@ class SupabaseApi {
             JSONObject().put("body",JSONObject.NULL).put("deleted_for_everyone_at",java.time.Instant.now().toString()),"return=minimal")
     }
 
+    private fun ensureProfile(s:IopoSession){
+        val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
+        val found=JSONArray(call("GET","/rest/v1/profiles?select=id&id=$uid&limit=1",s.accessToken))
+        if(found.length()==0){
+            val username="user_"+s.userId.replace("-","").take(12)
+            call("POST","/rest/v1/profiles?on_conflict=id",s.accessToken,
+                JSONObject().put("id",s.userId).put("username",username).put("display_name","کاربر").put("bio",""),
+                "resolution=ignore-duplicates,return=minimal")
+        }
+    }
+
     fun profile(s:IopoSession):Pair<String,String>{
+        ensureProfile(s)
         val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         val rows=JSONArray(call("GET","/rest/v1/profiles?select=display_name,username,avatar_url&id=$uid&limit=1",s.accessToken))
-        if(rows.length()==0)error("پروفایل پیدا نشد.")
+        if(rows.length()==0)error("پروفایل ساخته نشد؛ دوباره تلاش کن.")
         val row=rows.getJSONObject(0)
         return row.optString("display_name") to row.optString("avatar_url")
     }
 
     fun updateProfile(s:IopoSession,displayName:String){
         require(displayName.trim().length in 2..40){"نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد."}
+        ensureProfile(s)
         val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
-        call("PATCH","/rest/v1/profiles?id=$uid",s.accessToken,
-            JSONObject().put("display_name",displayName.trim()),"return=minimal")
+        val rows=JSONArray(call("PATCH","/rest/v1/profiles?id=$uid",s.accessToken,
+            JSONObject().put("display_name",displayName.trim()),"return=representation"))
+        if(rows.length()==0)error("پروفایل ذخیره نشد؛ دسترسی و رکورد پروفایل را بررسی کن.")
     }
 
     fun uploadAvatar(s:IopoSession,fileName:String,mimeType:String,bytes:ByteArray):String{
@@ -394,10 +408,19 @@ class SupabaseApi {
         val path="${s.userId}/${java.util.UUID.randomUUID()}.$ext"
         storageRequest("POST","object/iopo-avatars/${encodedPath(path)}",s,bytes,mimeType)
         val publicUrl="$base/storage/v1/object/public/iopo-avatars/$path"
+        ensureProfile(s)
         val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         call("PATCH","/rest/v1/profiles?id=$uid",s.accessToken,
             JSONObject().put("avatar_url",publicUrl),"return=minimal")
         return publicUrl
+    }
+
+    fun updateGroupDescription(s:IopoSession,chatId:String,description:String){
+        require(description.length<=500){"معرفی گروه حداکثر ۵۰۰ نویسه باشد."}
+        val id=URLEncoder.encode("eq.$chatId","UTF-8")
+        val rows=JSONArray(call("PATCH","/rest/v1/chats?id=$id&chat_type=eq.group",s.accessToken,
+            JSONObject().put("description",description.trim()),"return=representation"))
+        if(rows.length()==0)error("معرفی گروه ذخیره نشد؛ فقط مدیران گروه اجازهٔ ویرایش دارند.")
     }
 
     fun uploadGroupAvatar(s:IopoSession,chatId:String,fileName:String,mimeType:String,bytes:ByteArray):String{
