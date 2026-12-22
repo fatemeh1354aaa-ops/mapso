@@ -40,6 +40,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Favorite
@@ -88,8 +91,12 @@ import androidx.compose.ui.unit.sp
 import java.util.concurrent.Executors
 import java.io.File
 
-private val Purple=Color(0xFF7138C8)
-private val Pale=Color(0xFFF3ECFC)
+private val Purple=Color(0xFF3390EC)
+private val Pale=Color(0xFFE7F1FA)
+private val TgHeader=Color(0xFF517DA2)
+private val TgChatBg=Color(0xFFE6EBEF)
+private val TgOutgoing=Color(0xFFE1FFC7)
+private val TgIncoming=Color(0xFFFFFFFF)
 
 class MainActivity:ComponentActivity(){
     private val api=SupabaseApi()
@@ -1436,23 +1443,17 @@ private fun ChatsView(
     }
     Box(Modifier.fillMaxSize()){
         Column(Modifier.fillMaxSize()){
-            Column(Modifier.fillMaxWidth().background(Purple).padding(20.dp)){
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    Column{
-                        Text("vlachat",color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp)
-                        Text("گفتگوهای من",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
-                        Text("ارتباط ساده، امن و دونفره",color=Color.White.copy(alpha=.82f),fontSize=12.sp)
-                    }
-                    Row(verticalAlignment=Alignment.CenterVertically){
-                        TextButton(onClick=onNotifications){Text("اعلان‌ها${if(unread>0) " • $unread" else ""}",color=Color.White)}
-                        TextButton(onClick=onMenu){Text("☰",color=Color.White,fontSize=22.sp)}
-                    }
-                }
+            Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=14.dp, vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+                Text("vlachat",color=Purple,fontWeight=FontWeight.Bold,fontSize=23.sp,modifier=Modifier.weight(1f))
+                IconButton(onClick=onNotifications){Icon(Icons.Default.Notifications,"اعلان‌ها",tint=Color.DarkGray)}
+                IconButton(onClick=onMenu){Icon(Icons.Default.Menu,"منو",tint=Color.DarkGray)}
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-                OutlinedTextField(groupQuery,{groupQuery=it},Modifier.weight(1f),label={Text("جست‌وجوی گروه‌های عمومی")},singleLine=true)
-                Spacer(Modifier.width(8.dp))
-                Button(onClick={onSearchGroups(groupQuery)},enabled=!busy&&groupQuery.isNotBlank()){Text("جست‌وجو")}
+            Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),shape=RoundedCornerShape(24.dp),color=Color(0xFFF1F3F5)){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Icon(Icons.Default.Search,null,tint=Color.Gray,modifier=Modifier.padding(start=14.dp))
+                    OutlinedTextField(groupQuery,{groupQuery=it},Modifier.weight(1f),placeholder={Text("جست‌وجوی گروه‌های عمومی")},singleLine=true,colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,focusedContainerColor=Color.Transparent))
+                    IconButton(onClick={onSearchGroups(groupQuery)},enabled=!busy&&groupQuery.isNotBlank()){Icon(Icons.Default.ArrowForward,"جست‌وجو",tint=Purple)}
+                }
             }
             if(publicGroups.isNotEmpty()){
                 Text("گروه‌های پیدا شده",Modifier.padding(start=16.dp,top=6.dp),fontWeight=FontWeight.Bold,color=Purple)
@@ -1465,10 +1466,9 @@ private fun ChatsView(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                OutlinedTextField(username,{username=it},Modifier.weight(1f),label={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true)
-                Spacer(Modifier.width(8.dp))
-                Button(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Text("گفتگو")}
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                OutlinedTextField(username,{username=it},Modifier.weight(1f),placeholder={Text("نام کاربری برای گفتگوی خصوصی")},singleLine=true,shape=RoundedCornerShape(22.dp))
+                IconButton(onClick={onCreateDirect(username);username=""},enabled=!busy&&username.isNotBlank()){Icon(Icons.AutoMirrored.Filled.Send,"شروع گفتگو",tint=Purple)}
             }
             if(foldersEnabled){
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -1805,9 +1805,9 @@ private fun ChatView(
     val speechPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         if(granted)startSpeech() else speechStatus="برای تبدیل گفتار به متن، اجازه میکروفون لازمه."
     }
-    val chatBackground=when(wallpaper){"white"->Color.White;"dark"->Color(0xFF17131F);else->Color(0xFFF3ECFF)}
+    val chatBackground=when(wallpaper){"white"->Color(0xFFF7F7F7);"dark"->Color(0xFF17212B);else->TgChatBg}
     Column(Modifier.fillMaxSize().background(chatBackground)){
-        Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().background(TgHeader).padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)}
             if(searchQuery.isNotEmpty()){
                 OutlinedTextField(searchQuery,{searchQuery=it},Modifier.weight(1f),singleLine=true,placeholder={Text("جست‌وجو در پیام‌ها")})
@@ -1851,14 +1851,14 @@ private fun ChatView(
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
                     Surface(
                         color=when(wallpaper){
-                            "dark" -> if(item.senderId==myId) Color(0xFF49375D) else Color(0xFF2B2632)
-                            "white" -> if(item.senderId==myId) Color(0xFFEDE4FA) else Color.White
-                            else -> if(item.senderId==myId) Pale else MaterialTheme.colorScheme.surface
+                            "dark" -> if(item.senderId==myId) Color(0xFF2B5278) else Color(0xFF182533)
+                            "white" -> if(item.senderId==myId) Color(0xFFE5F3DC) else Color.White
+                            else -> if(item.senderId==myId) TgOutgoing else TgIncoming
                         },
                         contentColor=if(wallpaper=="dark") Color.White else MaterialTheme.colorScheme.onSurface,
-                        shape=RoundedCornerShape(14.dp)
+                        shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(item.senderId==myId)16.dp else 4.dp,bottomEnd=if(item.senderId==myId)4.dp else 16.dp)
                     ){
-                        Column(Modifier.widthIn(max=300.dp).padding(10.dp)){
+                        Column(Modifier.widthIn(max=300.dp).padding(horizontal=11.dp,vertical=8.dp)){
                             if(item.replyBody!=null)Text("در پاسخ به: "+item.replyBody.take(80),fontSize=11.sp,color=Purple)
                             when{
                                 item.deleted -> Text("این پیام حذف شده است",color=Color.Gray,fontSize=13.sp)
@@ -1909,7 +1909,7 @@ private fun ChatView(
                 TextButton(onClick={onReply(IopoMessage("","",""))}){Text("لغو")}
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal=8.dp)){
+        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=8.dp, vertical=5.dp)){
             if(pendingAttachment!=null){
                 Surface(Modifier.fillMaxWidth().padding(bottom=6.dp),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant){
                     Column(Modifier.padding(10.dp)){
@@ -1922,9 +1922,11 @@ private fun ChatView(
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 OutlinedTextField(
                     value=draft,onValueChange={draft=it},
-                    modifier=Modifier.weight(1f).defaultMinSize(minHeight=54.dp),
-                    placeholder={Text("پیامت را بنویس...")},
-                    minLines=1,maxLines=5
+                    modifier=Modifier.weight(1f).defaultMinSize(minHeight=48.dp),
+                    placeholder={Text("پیام...")},
+                    minLines=1,maxLines=5,
+                    shape=RoundedCornerShape(26.dp),
+                    colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=Color.Transparent,unfocusedContainerColor=Color(0xFFF1F3F5),focusedContainerColor=Color(0xFFF1F3F5))
                 )
                 IconButton(onClick={if(draft.isNotBlank()){onSend(draft,silentSend);draft=""}else onToggleRecording()},enabled=!busy,modifier=Modifier.size(50.dp)){
                     Icon(if(draft.isNotBlank()) Icons.AutoMirrored.Filled.Send else Icons.Default.Mic,contentDescription=if(draft.isNotBlank())"ارسال" else "ضبط ویس",tint=Purple)
