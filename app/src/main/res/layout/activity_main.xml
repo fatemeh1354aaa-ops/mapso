@@ -19,7 +19,7 @@
             android:padding="8dp"
             android:contentDescription="منو"
             android:src="@android:drawable/ic_menu_sort_by_size"
-            app:tint="#6A1B9A" />
+            app:tint="#3390EC" />
         <TextView
             android:id="@+id/tvHeaderTitle"
             android:layout_width="0dp"
@@ -36,7 +36,7 @@
             android:padding="8dp"
             android:contentDescription="اعلان‌ها"
             android:src="@android:drawable/ic_popup_reminder"
-            app:tint="#6A1B9A" />
+            app:tint="#3390EC" />
         <ImageView
             android:id="@+id/btnHeaderSearch"
             android:layout_width="40dp"
@@ -44,7 +44,7 @@
             android:padding="8dp"
             android:contentDescription="جست‌وجو"
             android:src="@android:drawable/ic_menu_search"
-            app:tint="#D1C4E9" />
+            app:tint="#3390EC" />
     </LinearLayout>
 
     <FrameLayout
