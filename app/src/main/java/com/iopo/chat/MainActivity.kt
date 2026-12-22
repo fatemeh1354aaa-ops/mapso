@@ -1985,15 +1985,30 @@ private fun ChatView(
                         Text("📎",fontSize=23.sp,color=Purple)
                     }
                     DropdownMenu(expanded=attachmentMenu,onDismissRequest={attachmentMenu=false}){
-                        DropdownMenuItem(text={Text("🖼 عکس")},onClick={attachmentMenu=false;imagePicker.launch(arrayOf("image/*"))})
-                        DropdownMenuItem(text={Text("🎬 ویدیو")},onClick={attachmentMenu=false;videoPicker.launch(arrayOf("video/*"))})
-                        DropdownMenuItem(text={Text("🎵 موسیقی")},onClick={attachmentMenu=false;musicPicker.launch(arrayOf("audio/*"))})
-                        DropdownMenuItem(text={Text("📁 فایل")},onClick={attachmentMenu=false;filePicker.launch(arrayOf("*/*"))})
-                        DropdownMenuItem(text={Text("📍 موقعیت")},onClick={attachmentMenu=false;onShareLocation()})
-                        DropdownMenuItem(text={Text("🎤 تبدیل گفتار به متن")},onClick={
-                            attachmentMenu=false;speechStatus=""
-                            if(ContextCompat.checkSelfPermission(chatContext,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)
-                        })
+                        AndroidView(
+                            factory={ctx->
+                                LayoutInflater.from(ctx).inflate(R.layout.bottom_sheet_attach,null,false).apply {
+                                    findViewById<android.view.View>(R.id.btnAttachCamera).visibility=android.view.View.GONE
+                                    findViewById<android.view.View>(R.id.btnAttachContact).visibility=android.view.View.GONE
+                                    findViewById<android.view.View>(R.id.btnAttachGallery).setOnClickListener {
+                                        attachmentMenu=false
+                                        imagePicker.launch(arrayOf("image/*","video/*"))
+                                    }
+                                    findViewById<android.view.View>(R.id.btnAttachMusic).setOnClickListener {
+                                        attachmentMenu=false
+                                        musicPicker.launch(arrayOf("audio/*"))
+                                    }
+                                    findViewById<android.view.View>(R.id.btnAttachFile).setOnClickListener {
+                                        attachmentMenu=false
+                                        filePicker.launch(arrayOf("*/*"))
+                                    }
+                                    findViewById<android.view.View>(R.id.btnAttachLocation).setOnClickListener {
+                                        attachmentMenu=false
+                                        onShareLocation()
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
                 OutlinedTextField(
