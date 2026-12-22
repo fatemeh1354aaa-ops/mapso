@@ -30,6 +30,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.viewinterop.AndroidView
+import android.view.LayoutInflater
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import org.json.JSONObject
 import org.webrtc.SurfaceViewRenderer
 import com.google.mlkit.nl.languageid.LanguageIdentification
@@ -1537,56 +1540,36 @@ private fun ChatsView(
             }
             if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color(0xFFB39DDB))
             else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color(0xFFB39DDB))
-            LazyColumn(modifier=Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0F071C)),contentPadding=PaddingValues(bottom=104.dp)){
-                items(visibleChats,key={it.id}){chat->
-                    Column(Modifier.fillMaxWidth()){
-                        Row(
-                            Modifier.fillMaxWidth().height(76.dp).clickable{onOpen(chat)}.padding(horizontal=14.dp,vertical=10.dp),
-                            verticalAlignment=Alignment.CenterVertically
-                        ){
-                            Box(
-                                Modifier.size(52.dp).clip(CircleShape).background(if(chat.type=="group")Color(0xFFE9DDF1) else Color(0xFFF0E6F4)),
-                                contentAlignment=Alignment.Center
-                            ){
-                                Text(
-                                    if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},
-                                    fontSize=if(chat.type=="group")22.sp else 21.sp,
-                                    color=Purple,
-                                    fontWeight=FontWeight.Bold
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center){
-                                Text(chat.title,fontWeight=FontWeight.Bold,fontSize=16.sp,maxLines=1,color=Color.White)
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    if(chat.type=="group")"گروه · برای دیدن پیام‌ها وارد شو" else "گفتگوی خصوصی",
-                                    color=Color(0xFFB39DDB),fontSize=13.sp,maxLines=1
-                                )
-                            }
-                            Box{
-                                IconButton(onClick={folderMenuChat=chat.id;folderMenuExpanded=true}){Text("⋮",fontSize=20.sp,color=Color(0xFF87939D))}
-                                DropdownMenu(expanded=folderMenuExpanded&&folderMenuChat==chat.id,onDismissRequest={folderMenuExpanded=false;folderMenuChat=null}){
-                                    if(customFolders.isEmpty())DropdownMenuItem(text={Text("اول یک پوشه بساز")},onClick={folderMenuExpanded=false;showFolderDialog=true})
-                                    customFolders.forEach{folder->DropdownMenuItem(text={Text("افزودن به ${folder.name}")},onClick={folderMenuExpanded=false;folderMenuChat=null;onAddToFolder(folder.id,chat.id)})}
-                                }
-                            }
-                        }
-                        Divider(color=Color(0x33B39DDB),thickness=0.6.dp,modifier=Modifier.padding(start=78.dp))
+            else AndroidView(
+                modifier=Modifier.weight(1f).fillMaxWidth(),
+                factory={context->
+                    LayoutInflater.from(context).inflate(R.layout.view_chat_list,null,false).apply{
+                        val recycler=findViewById<RecyclerView>(R.id.chatRecyclerView)
+                        recycler.layoutManager=LinearLayoutManager(context)
+                        recycler.adapter=ChatAdapter{row->visibleChats.firstOrNull{it.id==row.id}?.let(onOpen)}
+                        findViewById<android.view.View>(R.id.newChatButton).setOnClickListener{showNewMenu=true}
                     }
+                },
+                update={root->
+                    val recycler=root.findViewById<RecyclerView>(R.id.chatRecyclerView)
+                    (recycler.adapter as? ChatAdapter)?.submitList(visibleChats.map{chat->
+                        ChatModel(
+                            chat.id,
+                            chat.title,
+                            if(chat.type=="group")"گروه · برای دیدن پیام‌ها وارد شو" else "گفتگوی خصوصی",
+                            "",
+                            0,
+                            chat.type=="group"
+                        )
+                    })
                 }
-            }
+            )
             StatusLine(status)
             // Telegram-style chat list keeps the conversation area full-height; other sections remain in the drawer.
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(20.dp)){
-            FloatingActionButton(onClick={showNewMenu=true},containerColor=Purple,contentColor=Color.White){
-                Text("✎",fontSize=27.sp,fontWeight=FontWeight.Bold)
-            }
-            DropdownMenu(expanded=showNewMenu,onDismissRequest={showNewMenu=false}){
-                DropdownMenuItem(text={Text("گفتگوی خصوصی جدید")},onClick={showNewMenu=false;showDirectDialog=true})
-                DropdownMenuItem(text={Text("گروه جدید")},onClick={showNewMenu=false;showCreateGroup=true})
-            }
+        DropdownMenu(expanded=showNewMenu,onDismissRequest={showNewMenu=false}){
+            DropdownMenuItem(text={Text("گفتگوی خصوصی جدید")},onClick={showNewMenu=false;showDirectDialog=true})
+            DropdownMenuItem(text={Text("گروه جدید")},onClick={showNewMenu=false;showCreateGroup=true})
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()){
             VlaBottomBar("chats",{},onShowcase,onSettings)
