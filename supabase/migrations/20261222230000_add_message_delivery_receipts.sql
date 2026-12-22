@@ -6,7 +6,10 @@ create index if not exists messages_chat_delivered_idx
   on public.messages(chat_id, delivered_at)
   where delivered_at is null;
 
-create or replace function public.mark_chat_delivered(p_chat_id uuid)
+create schema if not exists private;
+grant usage on schema private to authenticated;
+
+create or replace function private._mark_chat_delivered(p_chat_id uuid)
 returns integer
 language plpgsql
 security definer
@@ -39,6 +42,16 @@ begin
   return v_count;
 end;
 $$;
+
+revoke all on function private._mark_chat_delivered(uuid) from public, anon;
+grant execute on function private._mark_chat_delivered(uuid) to authenticated;
+
+create or replace function public.mark_chat_delivered(p_chat_id uuid)
+returns integer
+language sql
+security invoker
+set search_path = ''
+as $$ select private._mark_chat_delivered(p_chat_id); $$;
 
 revoke all on function public.mark_chat_delivered(uuid) from public, anon;
 grant execute on function public.mark_chat_delivered(uuid) to authenticated;
