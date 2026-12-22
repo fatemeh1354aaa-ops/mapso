@@ -1823,8 +1823,12 @@ private fun ChatView(
                 OutlinedTextField(searchQuery,{searchQuery=it},Modifier.weight(1f),singleLine=true,placeholder={Text("جست‌وجو در پیام‌ها")})
                 TextButton(onClick={searchQuery=""}){Text("بستن",color=Color.White)}
             }else{
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha=.2f)),contentAlignment=Alignment.Center){
+                    Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},color=Color.White,fontWeight=FontWeight.Bold,fontSize=if(chat.type=="group")19.sp else 17.sp)
+                }
+                Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f)){
-                    Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                    Text(chat.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=1)
                     if(chat.type=="group")Text("👥 ${groupMembers.size} عضو  ·  🟢 ${groupMembers.count{it.online}} آنلاین",color=Color.White.copy(alpha=.84f),fontSize=10.sp)
                     if(chat.type=="direct")Text(when{
                         presence==null -> "در حال بررسی وضعیت…"
