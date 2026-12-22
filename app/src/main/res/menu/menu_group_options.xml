@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/grp_info" android:title="اطلاعات گروه" />
+    <item android:id="@+id/grp_members" android:title="اعضا" />
+    <item android:id="@+id/grp_admins" android:title="مدیران" />
+    <item android:id="@+id/grp_add_member" android:title="افزودن عضو" />
+    <item android:id="@+id/grp_invite_link" android:title="لینک دعوت" />
+    <item android:id="@+id/grp_search" android:title="جست‌وجو در گروه" />
+    <item android:id="@+id/grp_pinned" android:title="پیام‌های سنجاق‌شده" />
+    <item android:id="@+id/grp_settings" android:title="تنظیمات گروه" />
+    <item android:id="@+id/grp_leave" android:title="ترک گروه" />
+</menu>
