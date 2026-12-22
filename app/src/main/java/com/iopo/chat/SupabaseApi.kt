@@ -475,11 +475,8 @@ class SupabaseApi {
         val id=URLEncoder.encode("eq.$messageId","UTF-8")
         val uid=URLEncoder.encode("eq.${s.userId}","UTF-8")
         val existing=JSONArray(call("GET","/rest/v1/message_reactions?select=message_id&message_id=$id&user_id=$uid&limit=1",s.accessToken))
-        if(existing.length()>0){
-            call("PATCH","/rest/v1/message_reactions?message_id=$id&user_id=$uid",s.accessToken,JSONObject().put("reaction",emoji),"return=minimal")
-        }else{
-            call("POST","/rest/v1/message_reactions",s.accessToken,JSONObject().put("message_id",messageId).put("user_id",s.userId).put("reaction",emoji),"return=minimal")
-        }
+        if(existing.length()>0)call("DELETE","/rest/v1/message_reactions?message_id=$id&user_id=$uid",s.accessToken)
+        call("POST","/rest/v1/message_reactions",s.accessToken,JSONObject().put("message_id",messageId).put("user_id",s.userId).put("reaction",emoji),"return=minimal")
     }
 
     fun createGroupInvite(s:IopoSession,chatId:String):String{
@@ -492,8 +489,8 @@ class SupabaseApi {
 
     fun acceptGroupInvite(s:IopoSession,token:String):String{
         require(token.matches(Regex("^[a-fA-F0-9]{40,80}$"))){"لینک دعوت معتبر نیست."}
-        return JSONObject(call("POST","/rest/v1/rpc/accept_group_invite",s.accessToken,JSONObject().put("p_token",token))).optString("accept_group_invite")
-            .ifBlank{ JSONArray(call("POST","/rest/v1/rpc/accept_group_invite",s.accessToken,JSONObject().put("p_token",token))).optString(0) }
+        val result=call("POST","/rest/v1/rpc/accept_group_invite",s.accessToken,JSONObject().put("p_token",token))
+        return result.trim().removeSurrounding("\"")
     }
 
     fun createFolder(s:IopoSession,name:String):String{
