@@ -2069,6 +2069,7 @@ private fun ChatView(
             items(visibleItems,key={it.id}){item->
                 var menuExpanded by remember(item.id){mutableStateOf(false)}
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp).animateItem(),horizontalArrangement=if(item.senderId==myId)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.CenterVertically){
+                    Box {
                     Surface(
                         modifier=Modifier.combinedClickable(onClick={},onLongClick={menuExpanded=true}),
                         color=when(wallpaper){
@@ -2134,7 +2135,6 @@ private fun ChatView(
                             if(item.senderId==myId && chat.type=="direct")Text(if(item.readByPeer)"✓✓ دیده‌شده" else "✓ ارسال‌شده",fontSize=10.sp,color=if(item.readByPeer)TelegramBlue else Color.Gray,modifier=Modifier.align(Alignment.End))
                         }
                     }
-                    Box(Modifier.size(1.dp)){
                         DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp),
