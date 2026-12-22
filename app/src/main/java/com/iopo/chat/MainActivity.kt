@@ -1569,7 +1569,7 @@ private fun PhoneNumberInput(
                     phoneCountries.forEach{country->
                         DropdownMenuItem(
                             text={Text(country.flag+"  "+country.name+"  "+country.dialCode)},
-                            onClick={onCountryCodeChange.let{callback->{callback(country.dialCode);expanded=false}})
+                            onClick={onCountryCodeChange(country.dialCode);expanded=false})
                         )
                     }
                 }
