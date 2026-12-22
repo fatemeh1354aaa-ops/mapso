@@ -1688,6 +1688,27 @@ private fun ChatView(
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     val musicPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
     val filePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->uri?.let(onUpload)}
+    var speechStatus by remember{mutableStateOf("")}
+    val speechLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+        if(result.resultCode==android.app.Activity.RESULT_OK){
+            val spoken=result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if(spoken.isNotBlank()){draft=if(draft.isBlank())spoken else draft.trimEnd()+" "+spoken;speechStatus="متن تشخیص داده شد؛ می‌تونی ویرایشش کنی."}
+            else speechStatus="گفتاری تشخیص داده نشد؛ دوباره امتحان کن."
+        }else speechStatus="تبدیل گفتار لغو شد."
+    }
+    val startSpeech={try{
+        val intent=Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fa-IR")
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"fa-IR")
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"حالا فارسی صحبت کن")
+            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1)
+        }
+        speechLauncher.launch(intent)
+    }catch(_:Exception){speechStatus="سرویس تشخیص گفتار روی این دستگاه در دسترس نیست."}}
+    val speechPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(granted)startSpeech() else speechStatus="برای تبدیل گفتار به متن، اجازه میکروفون لازمه."
+    }
     val chatBackground=when(wallpaper){"white"->Color.White;"dark"->Color(0xFF17131F);else->Color(0xFFF3ECFF)}
     Column(Modifier.fillMaxSize().background(chatBackground)){
         Row(Modifier.fillMaxWidth().background(Purple).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -1804,12 +1825,14 @@ private fun ChatView(
                     }
                 }
                 TextButton(onClick=onToggleRecording,enabled=!busy){Text(if(isRecording)"⏹" else "🎙")}
+                TextButton(onClick={speechStatus="";if(ContextCompat.checkSelfPermission(androidx.compose.ui.platform.LocalContext.current,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startSpeech() else speechPermission.launch(Manifest.permission.RECORD_AUDIO)},enabled=!busy&&!isRecording){Text("🎤 متن")}
                 TextButton(onClick=onShareLocation,enabled=!busy){Text("📍")}
                 OutlinedTextField(draft,{draft=it},Modifier.weight(1f),placeholder={Text("پیامت را بنویس...")},maxLines=4)
                 IconButton(onClick={onSend(draft,silentSend);draft=""},enabled=!busy&&draft.isNotBlank()){
                     Icon(Icons.Default.Send,"ارسال",tint=Purple)
                 }
             }
+            if(speechStatus.isNotBlank())Text(speechStatus,Modifier.fillMaxWidth().padding(horizontal=8.dp),fontSize=11.sp,color=Purple)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
                 Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=silentSend,onCheckedChange={silentSend=it});Text("ارسال بی‌صدا",fontSize=12.sp)}
                 TextButton(onClick={scheduleDialog=true},enabled=draft.isNotBlank()&&!busy){Text("🕒 زمان‌بندی")}
