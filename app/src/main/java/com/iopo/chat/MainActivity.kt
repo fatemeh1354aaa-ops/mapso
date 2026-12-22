@@ -364,7 +364,11 @@ class MainActivity:ComponentActivity(){
                     status="پروفایل ذخیره شد.";startRealtime(null);startPresenceHeartbeat()
                 }
             }
-            catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره پروفایل ناموفق بود"}}
+            catch(e:Exception){
+                val detail=e.message.orEmpty()
+                val duplicate=detail.contains("409")||detail.contains("duplicate key",true)||detail.contains("profiles_username_key",true)
+                runOnUiThread{busy=false;status=if(duplicate)"USERNAME_TAKEN" else (detail.ifBlank{"ذخیره پروفایل ناموفق بود"})}
+            }
         }
     }
 
@@ -1342,14 +1346,24 @@ private fun ProfileView(status:String,busy:Boolean,onSave:(String,String,String,
         TextButton(onClick={picker.launch(arrayOf("image/jpeg","image/png","image/webp"))},enabled=!busy){Text("انتخاب عکس پروفایل")}
         OutlinedTextField(name,{name=it},Modifier.fillMaxWidth(),label={Text("نام نمایشی")},singleLine=true)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(username,{username=it},Modifier.fillMaxWidth(),label={Text("نام کاربری انگلیسی")},singleLine=true)
+        var usernameErrorDismissed by remember{mutableStateOf(false)}
+        val usernameTaken=status=="USERNAME_TAKEN" && !usernameErrorDismissed
+        OutlinedTextField(
+            value=username,
+            onValueChange={username=it;usernameErrorDismissed=true},
+            modifier=Modifier.fillMaxWidth(),
+            label={Text("نام کاربری انگلیسی")},
+            singleLine=true,
+            isError=usernameTaken,
+            supportingText={if(usernameTaken) Text("این نام کاربری تکراری شده است.",color=MaterialTheme.colorScheme.error)}
+        )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(bio,{bio=it},Modifier.fillMaxWidth(),label={Text("بیوگرافی")},minLines=2,maxLines=4,supportingText={Text("${bio.length}/160")})
         Spacer(Modifier.height(12.dp))
         Button(onClick={onSave(name,username,bio,avatar)},enabled=!busy,modifier=Modifier.fillMaxWidth()){
             Text(if(busy)"در حال ذخیره..." else "ورود به vlachat")
         }
-        StatusLine(status)
+        if(status!="USERNAME_TAKEN") StatusLine(status)
     }
 }
 
