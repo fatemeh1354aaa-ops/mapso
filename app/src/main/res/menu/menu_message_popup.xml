@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/msg_reply" android:title="پاسخ" />
+    <item android:id="@+id/msg_forward" android:title="هدایت پیام" />
+    <item android:id="@+id/msg_edit" android:title="ویرایش" />
+    <item android:id="@+id/msg_copy" android:title="کپی" />
+    <item android:id="@+id/msg_pin" android:title="سنجاق کردن" />
+    <item android:id="@+id/msg_translate" android:title="ترجمه" />
+    <item android:id="@+id/msg_select" android:title="انتخاب پیام" />
+    <item android:id="@+id/msg_delete" android:title="حذف" />
+</menu>
