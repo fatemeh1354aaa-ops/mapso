@@ -1480,25 +1480,34 @@ private fun ChatsView(
             }
             if(chats.isEmpty())Text("هنوز گفتگویی نداری. یک گروه یا گفتگوی خصوصی بساز.",Modifier.padding(18.dp),color=Color.Gray)
             else if(visibleChats.isEmpty())Text("در این پوشه گفتگویی نیست.",Modifier.padding(18.dp),color=Color.Gray)
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp)){
-                items(visibleChats){chat->
-                    Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{onOpen(chat)},
-                        colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(16.dp)){
-                        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                            Text(if(chat.type=="group")"👥" else "💬",fontSize=22.sp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)){
-                                Text(chat.title,fontWeight=FontWeight.Bold)
-                                Text(if(chat.type=="group")"گروه" else "گفتگوی خصوصی",color=Color.Gray,fontSize=12.sp)
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Color.White)){
+                items(visibleChats,key={it.id}){chat->
+                    Column(Modifier.fillMaxWidth()){
+                        Row(
+                            Modifier.fillMaxWidth().clickable{onOpen(chat)}.padding(horizontal=14.dp,vertical=10.dp),
+                            verticalAlignment=Alignment.CenterVertically
+                        ){
+                            Box(
+                                Modifier.size(54.dp).clip(CircleShape).background(if(chat.type=="group")Color(0xFFE3F2FD) else Color(0xFFE8EAF6)),
+                                contentAlignment=Alignment.Center
+                            ){
+                                Text(if(chat.type=="group")"👥" else chat.title.trim().take(1).uppercase().ifBlank{"?"},fontSize=if(chat.type=="group")23.sp else 22.sp,color=Color(0xFF517DA2),fontWeight=FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(13.dp))
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center){
+                                Text(chat.title,fontWeight=FontWeight.SemiBold,fontSize=15.sp,maxLines=1)
+                                Spacer(Modifier.height(4.dp))
+                                Text(if(chat.type=="group")"گروه · برای مشاهده پیام‌ها وارد شو" else "گفتگوی خصوصی",color=Color(0xFF7A8791),fontSize=12.sp,maxLines=1)
                             }
                             Box{
-                                IconButton(onClick={folderMenuChat=chat.id;folderMenuExpanded=true}){Text("⋮",fontSize=20.sp,color=Purple)}
+                                IconButton(onClick={folderMenuChat=chat.id;folderMenuExpanded=true}){Text("⋮",fontSize=20.sp,color=Color(0xFF7A8791))}
                                 DropdownMenu(expanded=folderMenuExpanded&&folderMenuChat==chat.id,onDismissRequest={folderMenuExpanded=false;folderMenuChat=null}){
                                     if(customFolders.isEmpty())DropdownMenuItem(text={Text("اول یک پوشه بساز")},onClick={folderMenuExpanded=false;showFolderDialog=true})
                                     customFolders.forEach{folder->DropdownMenuItem(text={Text("افزودن به ${folder.name}")},onClick={folderMenuExpanded=false;folderMenuChat=null;onAddToFolder(folder.id,chat.id)})}
                                 }
                             }
                         }
+                        Divider(color=Color(0xFFECEFF1),thickness=0.7.dp,modifier=Modifier.padding(start=80.dp))
                     }
                 }
             }
