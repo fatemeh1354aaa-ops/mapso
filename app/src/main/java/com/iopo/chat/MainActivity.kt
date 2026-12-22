@@ -64,10 +64,15 @@ import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.text.BasicTextField
@@ -240,29 +245,49 @@ class MainActivity:ComponentActivity(){
                             active!=null -> {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""}
                         }
                     }
-                    when{
-                        callScreen && callManager!=null -> CallView(
+                    val activeScreen=when{
+                        callScreen && callManager!=null -> "call"
+                        session==null -> "guest"
+                        !profileOk -> "profile-setup"
+                        settingsScreen -> "settings"
+                        notificationsScreen -> "notifications"
+                        groupsScreen -> "groups"
+                        showcaseScreen -> "showcase"
+                        profileScreen -> "profile"
+                        active!=null -> "chat"
+                        else -> "chats"
+                    }
+                    AnimatedContent(
+                        targetState=activeScreen,
+                        transitionSpec={
+                            (fadeIn(animationSpec=tween(170))+slideInHorizontally(animationSpec=tween(170)){it/22}) togetherWith
+                            (fadeOut(animationSpec=tween(110))+slideOutHorizontally(animationSpec=tween(110)){-it/22})
+                        },
+                        label="telegram-screen-transition"
+                    ){ screen ->
+                    when(screen){
+                        "call" -> CallView(
                             callManager!!,activeCallType=="video",callStatus,micEnabled,cameraEnabled,speakerEnabled,
                             {micEnabled=!micEnabled;callManager?.setMicrophoneEnabled(micEnabled)},
                             {cameraEnabled=!cameraEnabled;callManager?.setCameraEnabled(cameraEnabled)},
                             {speakerEnabled=!speakerEnabled;callManager?.setSpeakerEnabled(speakerEnabled)},
                             {endCall(true)}
                         )
-                        session==null -> Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                        "guest" -> Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
                             Text("ساخت حساب مهمان بدون ثبت‌نام")
                             StatusLine(status)
                             Button(onClick=::startAnonymousSession,enabled=!busy){Text("تلاش دوباره")}
                         }
-                        !profileOk -> ProfileView(status,busy,::saveProfile)
-                        settingsScreen -> Column(Modifier.fillMaxSize()){
+                        "profile-setup" -> ProfileView(status,busy,::saveProfile)
+                        "settings" -> Column(Modifier.fillMaxSize()){
                             Box(Modifier.weight(1f).fillMaxWidth()){SettingsView(appSettings,status,busy,profilePhone,::updateSettings,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})}
 
                         }
-                        notificationsScreen -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
-                        groupsScreen -> GroupDirectoryView(publicDirectory,busy,status,::joinDirectoryGroup,{groupsScreen=false})
-                        showcaseScreen -> ShowcaseView(showcaseItems,status,busy,::publishShowcaseItem,::toggleShowcaseLike,::toggleShowcaseSaved,::deleteShowcasePost,::openShowcaseComments,selectedShowcasePost,showcaseComments,::addShowcaseComment,{showcaseScreen=false;showcaseItems=emptyList();selectedShowcasePost=null;showcaseComments=emptyList()},{selectedShowcasePost=null;showcaseComments=emptyList()},session?.userId.orEmpty(),{showcaseScreen=false},{showcaseScreen=false;settingsScreen=true})
-                        profileScreen -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
-                        active!=null -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
+                        "notifications" -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
+                        "groups" -> GroupDirectoryView(publicDirectory,busy,status,::joinDirectoryGroup,{groupsScreen=false})
+                        "showcase" -> ShowcaseView(showcaseItems,status,busy,::publishShowcaseItem,::toggleShowcaseLike,::toggleShowcaseSaved,::deleteShowcasePost,::openShowcaseComments,selectedShowcasePost,showcaseComments,::addShowcaseComment,{showcaseScreen=false;showcaseItems=emptyList();selectedShowcasePost=null;showcaseComments=emptyList()},{selectedShowcasePost=null;showcaseComments=emptyList()},session?.userId.orEmpty(),{showcaseScreen=false},{showcaseScreen=false;settingsScreen=true})
+                        "profile" -> ProfileEditView(profileName,profileAvatar,status,busy,::saveProfileName,::uploadAvatarFromUri,{profileScreen=false})
+                        "chat" -> ChatView(active!!,messages,session!!.userId,status,busy,chats,appSettings.chatWallpaper,peerPresence,
                             {stopRealtime();active=null;replyTarget=null;peerPresence=null;startRealtime(null);status=""},::sendMessage,::startAudioCall,::startVideoCall,
                             ::uploadPickedAttachment,::shareLocation,::openAttachment,::downloadAttachment,::resolveAttachmentUrl,::openLocationMessage,replyTarget,
                             ::editMessage,::deleteMessage,::chooseReplyTarget,::forwardMessage,voiceRecording,::toggleVoiceRecording,::cancelVoiceRecording,
@@ -272,6 +297,7 @@ class MainActivity:ComponentActivity(){
                         else -> ChatsView(chats,publicGroupResults,status,connectionLabel,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,customFolders,folderMemberships,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
                             ::createChatFolder,::addChatToFolder,::deleteChatFolder,{showcaseScreen=true;loadShowcase()},
                             {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
+                    }
                     }
                     IopoSideDrawer(
                         visible=menuScreen,
