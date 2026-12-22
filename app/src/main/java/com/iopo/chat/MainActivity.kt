@@ -324,6 +324,7 @@ class MainActivity:ComponentActivity(){
         worker.execute{
             try{
                 val fresh=api.signInAnonymously()
+                rotateLocalDeviceId()
                 store.save(fresh)
                 runOnUiThread{session=fresh;loadAccount(fresh)}
             }catch(e:Exception){
@@ -360,7 +361,7 @@ class MainActivity:ComponentActivity(){
                 val notices=api.notifications(s)
                 runOnUiThread{
                     profileOk=true;chats=list;appSettings=prefs;notificationItems=notices;busy=false
-                    status="پروفایل ذخیره شد.";startRealtime(null);startPresenceHeartbeat();startPresenceHeartbeat()
+                    status="پروفایل ذخیره شد.";startRealtime(null);startPresenceHeartbeat()
                 }
             }
             catch(e:Exception){runOnUiThread{busy=false;status=e.message?:"ذخیره پروفایل ناموفق بود"}}
