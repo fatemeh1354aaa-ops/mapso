@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settingsItems">
+        <item>ویرایش پروفایل</item>
+        <item>تغییر عکس پروفایل</item>
+        <item>تغییر نام کاربری</item>
+        <item>تغییر ایمیل</item>
+        <item>حریم خصوصی و امنیت</item>
+        <item>تأیید دومرحله‌ای</item>
+        <item>نشست‌های فعال</item>
+        <item>اعلان‌ها و صداها</item>
+        <item>ظاهر برنامه</item>
+        <item>حالت شب و روز</item>
+        <item>پس‌زمینه گفتگوها</item>
+        <item>پوشه‌های گفتگو</item>
+        <item>داده و حافظه</item>
+        <item>ذخیره باتری</item>
+        <item>زبان برنامه</item>
+        <item>خروج از حساب</item>
+    </string-array>
+</resources>
