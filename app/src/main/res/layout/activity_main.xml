@@ -3,13 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F071C">
+    android:background="#FFFFFF">
 
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:background="#1A0D2E"
+        android:background="#FFFFFF"
         android:gravity="center_vertical"
         android:paddingHorizontal="8dp">
         <ImageView
@@ -19,14 +19,14 @@
             android:padding="8dp"
             android:contentDescription="منو"
             android:src="@android:drawable/ic_menu_sort_by_size"
-            app:tint="#FFFFFF" />
+            app:tint="#6A1B9A" />
         <TextView
             android:id="@+id/tvHeaderTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="vlachat"
-            android:textColor="#FFFFFF"
+            android:textColor="#202124"
             android:textSize="20sp"
             android:textStyle="bold" />
         <ImageView
@@ -36,7 +36,7 @@
             android:padding="8dp"
             android:contentDescription="اعلان‌ها"
             android:src="@android:drawable/ic_popup_reminder"
-            app:tint="#D1C4E9" />
+            app:tint="#6A1B9A" />
         <ImageView
             android:id="@+id/btnHeaderSearch"
             android:layout_width="40dp"
