@@ -1791,6 +1791,7 @@ private fun ChatsView(
                     }
                 }
                 NavItem("▤","گفتگوها",true){}
+                NavItem("▣","ویترین",false,onShowcase)
                 NavItem("♙","مخاطبین",false){showDirectDialog=true}
                 NavItem("⚙","تنظیمات",false,onSettings)
                 NavItem("●","پروفایل",false,onProfile)
