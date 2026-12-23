@@ -1783,48 +1783,12 @@ private fun ChatsView(
             }
             StatusLine(status)
             Divider(color=Color(0xFFE7EBEF),thickness=0.7.dp)
-            Row(
-                Modifier.fillMaxWidth()
-                    .padding(horizontal=14.dp,vertical=7.dp)
-                    .height(68.dp)
-                    .shadow(14.dp,RoundedCornerShape(34.dp))
-                    .clip(RoundedCornerShape(34.dp))
-                    .background(Color(0xF5FFFFFF))
-                    .border(1.dp,Color(0x332B98F0),RoundedCornerShape(34.dp))
-                    .navigationBarsPadding()
-                    .padding(horizontal=6.dp),
-                verticalAlignment=Alignment.CenterVertically
-            ){
-                @Composable
-                fun NavItem(icon:String,label:String,selected:Boolean,onClick:()->Unit){
-                    val scale by animateFloatAsState(
-                        targetValue=if(selected)1.08f else 1f,
-                        animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMedium),
-                        label="bottomNavScale"
-                    )
-                    val tint=if(selected)Color(0xFF2B98F0) else Color(0xFF8E8E93)
-                    Column(
-                        Modifier.weight(1f)
-                            .fillMaxHeight()
-                            .padding(vertical=5.dp,horizontal=2.dp)
-                            .graphicsLayer{scaleX=scale;scaleY=scale}
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(if(selected)Color(0xFFE3F2FD) else Color.Transparent)
-                            .clickable(onClick=onClick),
-                        horizontalAlignment=Alignment.CenterHorizontally,
-                        verticalArrangement=Arrangement.Center
-                    ){
-                        Text(icon,fontSize=20.sp,color=tint)
-                        Spacer(Modifier.height(2.dp))
-                        Text(label,fontSize=10.sp,color=tint,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)
-                    }
-                }
-                NavItem("▤","گفتگوها",true){}
-                NavItem("▣","ویترین",false,onShowcase)
-                NavItem("♙","مخاطبین",false){showDirectDialog=true}
-                NavItem("⚙","تنظیمات",false,onSettings)
-                NavItem("●","پروفایل",false,onProfile)
-            }
+            ChatActivityChannelButtonsLayout(
+                onShowcase=onShowcase,
+                onContacts={showDirectDialog=true},
+                onSettings=onSettings,
+                onProfile=onProfile
+            )
         }
         DropdownMenu(expanded=showNewMenu,onDismissRequest={showNewMenu=false}){
             DropdownMenuItem(text={Text("گفتگوی خصوصی جدید")},onClick={showNewMenu=false;showDirectDialog=true})
@@ -3474,3 +3438,83 @@ private fun ShowcaseView(
         }
     }
 }
+
+/**
+ * Compose adaptation of Telegram's ChatActivityChannelButtonsLayout.
+ * The Telegram-only drawing/blur classes are replaced with native Compose
+ * surfaces and animated button holders, while this app keeps its own tabs.
+ */
+@Composable
+private fun ChatActivityChannelButtonsLayout(
+    onShowcase:()->Unit,
+    onContacts:()->Unit,
+    onSettings:()->Unit,
+    onProfile:()->Unit
+){
+    val items=listOf(
+        Triple("▤","گفتگوها",true),
+        Triple("▣","ویترین",false),
+        Triple("♙","مخاطبین",false),
+        Triple("⚙","تنظیمات",false),
+        Triple("●","پروفایل",false)
+    )
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(horizontal=14.dp,vertical=7.dp)
+            .height(68.dp)
+            .shadow(16.dp,RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xEFFFFFFF))
+            .border(1.dp,Color(0x332B98F0),RoundedCornerShape(24.dp))
+            .navigationBarsPadding()
+            .padding(horizontal=6.dp),
+        verticalAlignment=Alignment.CenterVertically
+    ){
+        items.forEachIndexed{index,item->
+            val visible by animateFloatAsState(
+                targetValue=1f,
+                animationSpec=tween(durationMillis=300),
+                label="channelButtonVisibility$index"
+            )
+            val scale by animateFloatAsState(
+                targetValue=if(item.third)1f else .94f,
+                animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMedium),
+                label="channelButtonScale$index"
+            )
+            val tint=if(item.third)Color(0xFF2B98F0) else Color(0xFF8E8E93)
+            Column(
+                Modifier.weight(1f)
+                    .fillMaxHeight()
+                    .padding(vertical=5.dp,horizontal=2.dp)
+                    .graphicsLayer{
+                        alpha=visible
+                        scaleX=scale
+                        scaleY=scale
+                    }
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(if(item.third)Color(0xFFE3F2FD) else Color.Transparent)
+                    .clickable{
+                        when(index){
+                            0 -> Unit
+                            1 -> onShowcase()
+                            2 -> onContacts()
+                            3 -> onSettings()
+                            4 -> onProfile()
+                        }
+                    },
+                horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.Center
+            ){
+                Text(item.first,fontSize=20.sp,color=tint)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    item.second,
+                    fontSize=10.sp,
+                    color=tint,
+                    fontWeight=if(item.third)FontWeight.SemiBold else FontWeight.Normal
+                )
+            }
+        }
+    }
+}
+
