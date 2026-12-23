@@ -130,12 +130,12 @@ import androidx.compose.ui.unit.sp
 import java.util.concurrent.Executors
 import java.io.File
 
-private val Purple=Color(0xFF3390EC)
-private val TelegramBlue=Color(0xFF3390EC)
-private val PurpleDark=Color(0xFF2478C8)
-private val PurpleLight=Color(0xFFEAF3FC)
-private val PurpleBg=Color(0xFFF4F7FA)
-private val PurpleAccent=Color(0xFF3390EC)
+private val Purple=Color(0xFF2B98F0)
+private val TelegramBlue=Color(0xFF2B98F0)
+private val PurpleDark=Color(0xFF1976D2)
+private val PurpleLight=Color(0xFFE3F2FD)
+private val PurpleBg=Color(0xFFF3F4F6)
+private val PurpleAccent=Color(0xFF2B98F0)
 private val Pale=PurpleLight
 private val TgHeader=Color.White
 private val TgChatBg=Color(0xFFDCE5EC)
@@ -1783,11 +1783,11 @@ private fun ChatsView(
             }
             StatusLine(status)
             Divider(color=Color(0xFFE7EBEF),thickness=0.7.dp)
-            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp).height(66.dp).clip(RoundedCornerShape(28.dp)).background(Color.White).navigationBarsPadding(),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp).height(68.dp).shadow(10.dp,RoundedCornerShape(34.dp)).clip(RoundedCornerShape(34.dp)).background(Color(0xF0FFFFFF)).border(1.dp,Color(0x332B98F0),RoundedCornerShape(34.dp)).navigationBarsPadding().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
                 @Composable fun NavItem(icon:String,label:String,selected:Boolean,onClick:()->Unit){
-                    Column(Modifier.weight(1f).fillMaxHeight().clickable(onClick=onClick).padding(top=7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                        Text(icon,fontSize=20.sp,color=if(selected)TelegramBlue else Color(0xFF84909A))
-                        Text(label,fontSize=10.sp,color=if(selected)TelegramBlue else Color(0xFF84909A),fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(vertical=5.dp,horizontal=2.dp).clip(RoundedCornerShape(22.dp)).background(if(selected)Color(0xFFE3F2FD) else Color.Transparent).clickable(onClick=onClick),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                        Text(icon,fontSize=20.sp,color=if(selected)Color(0xFF2B98F0) else Color(0xFF8E8E93))
+                        Text(label,fontSize=10.sp,color=if(selected)Color(0xFF2B98F0) else Color(0xFF8E8E93),fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
                 NavItem("▤","گفتگوها",true){}
