@@ -1783,11 +1783,40 @@ private fun ChatsView(
             }
             StatusLine(status)
             Divider(color=Color(0xFFE7EBEF),thickness=0.7.dp)
-            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp).height(68.dp).shadow(10.dp,RoundedCornerShape(34.dp)).clip(RoundedCornerShape(34.dp)).background(Color(0xF0FFFFFF)).border(1.dp,Color(0x332B98F0),RoundedCornerShape(34.dp)).navigationBarsPadding().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-                @Composable fun NavItem(icon:String,label:String,selected:Boolean,onClick:()->Unit){
-                    Column(Modifier.weight(1f).fillMaxHeight().padding(vertical=5.dp,horizontal=2.dp).clip(RoundedCornerShape(22.dp)).background(if(selected)Color(0xFFE3F2FD) else Color.Transparent).clickable(onClick=onClick),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                        Text(icon,fontSize=20.sp,color=if(selected)Color(0xFF2B98F0) else Color(0xFF8E8E93))
-                        Text(label,fontSize=10.sp,color=if(selected)Color(0xFF2B98F0) else Color(0xFF8E8E93),fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)
+            Row(
+                Modifier.fillMaxWidth()
+                    .padding(horizontal=14.dp,vertical=7.dp)
+                    .height(68.dp)
+                    .shadow(14.dp,RoundedCornerShape(34.dp))
+                    .clip(RoundedCornerShape(34.dp))
+                    .background(Color(0xF5FFFFFF))
+                    .border(1.dp,Color(0x332B98F0),RoundedCornerShape(34.dp))
+                    .navigationBarsPadding()
+                    .padding(horizontal=6.dp),
+                verticalAlignment=Alignment.CenterVertically
+            ){
+                @Composable
+                fun NavItem(icon:String,label:String,selected:Boolean,onClick:()->Unit){
+                    val scale by animateFloatAsState(
+                        targetValue=if(selected)1.08f else 1f,
+                        animationSpec=spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=Spring.StiffnessMedium),
+                        label="bottomNavScale"
+                    )
+                    val tint=if(selected)Color(0xFF2B98F0) else Color(0xFF8E8E93)
+                    Column(
+                        Modifier.weight(1f)
+                            .fillMaxHeight()
+                            .padding(vertical=5.dp,horizontal=2.dp)
+                            .graphicsLayer{scaleX=scale;scaleY=scale}
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(if(selected)Color(0xFFE3F2FD) else Color.Transparent)
+                            .clickable(onClick=onClick),
+                        horizontalAlignment=Alignment.CenterHorizontally,
+                        verticalArrangement=Arrangement.Center
+                    ){
+                        Text(icon,fontSize=20.sp,color=tint)
+                        Spacer(Modifier.height(2.dp))
+                        Text(label,fontSize=10.sp,color=tint,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
                 NavItem("▤","گفتگوها",true){}
