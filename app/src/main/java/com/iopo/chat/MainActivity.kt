@@ -286,7 +286,7 @@ class MainActivity:ComponentActivity(){
                         }
                         "profile-setup" -> ProfileView(status,busy,::saveProfile)
                         "settings" -> Column(Modifier.fillMaxSize()){
-                            Box(Modifier.weight(1f).fillMaxWidth()){SettingsView(appSettings,status,busy,profilePhone,::updateSettings,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})}
+                            Box(Modifier.weight(1f).fillMaxWidth()){SettingsView(appSettings,status,busy,profilePhone,profileName,profileAvatar,::updateSettings,::clearAppCache,{settingsScreen=false},{settingsScreen=false;openProfile()},{logout()})}
 
                         }
                         "notifications" -> NotificationsView(notificationItems,{n->openNotification(n)},{notificationsScreen=false})
@@ -302,7 +302,7 @@ class MainActivity:ComponentActivity(){
                             groupMemberItems,::loadGroupMembers,::removeGroupMember,::setGroupMemberRole,::reactToMessage,::createCurrentGroupInvite,::updateCurrentGroupDescription)
                         else -> ChatsView(chats,publicGroupResults,status,connectionLabel,busy,notificationItems.count{!it.read},appSettings.chatFoldersEnabled,customFolders,folderMemberships,::openChat,::newGroup,::newDirect,::searchPublicGroups,::joinPublicGroup,
                             ::createChatFolder,::addChatToFolder,::deleteChatFolder,{showcaseScreen=true;loadShowcase()},
-                            {settingsScreen=true},{loadNotifications()},::logout,{menuScreen=true})
+                            {settingsScreen=true},{profileScreen=true},{loadNotifications()},::logout,{menuScreen=true})
                     }
                     IopoSideDrawer(
                         visible=menuScreen,
@@ -1641,7 +1641,7 @@ private fun ChatsView(
     customFolders:List<IopoChatFolder>,folderMemberships:Map<String,Set<String>>,
     onOpen:(IopoChat)->Unit,onCreate:(String,Uri?)->Unit,onCreateDirect:(String)->Unit,onSearchGroups:(String)->Unit,onJoinGroup:(IopoChat)->Unit,
     onCreateFolder:(String)->Unit,onAddToFolder:(String,String)->Unit,onDeleteFolder:(String)->Unit,onShowcase:()->Unit,
-    onSettings:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
+    onSettings:()->Unit,onProfile:()->Unit,onNotifications:()->Unit,onLogout:()->Unit,onMenu:()->Unit
 ){
     var title by remember{mutableStateOf("")}
     var groupAvatar by remember{mutableStateOf<Uri?>(null)}
@@ -1782,7 +1782,7 @@ private fun ChatsView(
             }
             StatusLine(status)
             Divider(color=Color(0xFFE7EBEF),thickness=0.7.dp)
-            Row(Modifier.fillMaxWidth().height(62.dp).background(Color.White).navigationBarsPadding(),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp).height(66.dp).clip(RoundedCornerShape(28.dp)).background(Color.White).navigationBarsPadding(),verticalAlignment=Alignment.CenterVertically){
                 @Composable fun NavItem(icon:String,label:String,selected:Boolean,onClick:()->Unit){
                     Column(Modifier.weight(1f).fillMaxHeight().clickable(onClick=onClick).padding(top=7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                         Text(icon,fontSize=20.sp,color=if(selected)TelegramBlue else Color(0xFF84909A))
@@ -1791,8 +1791,8 @@ private fun ChatsView(
                 }
                 NavItem("▤","گفتگوها",true){}
                 NavItem("♙","مخاطبین",false){showDirectDialog=true}
-                NavItem("◉","داستان‌ها",false,onShowcase)
                 NavItem("⚙","تنظیمات",false,onSettings)
+                NavItem("●","پروفایل",false,onProfile)
             }
         }
         DropdownMenu(expanded=showNewMenu,onDismissRequest={showNewMenu=false}){
@@ -2735,7 +2735,7 @@ private fun ChatView(
 
 @Composable
 private fun SettingsView(
-    settings:IopoSettings,status:String,busy:Boolean,phone:String,
+    settings:IopoSettings,status:String,busy:Boolean,phone:String,displayName:String,avatar:String,
     onSave:(IopoSettings)->Unit,onClearCache:()->Unit,onBack:()->Unit,onOpenProfile:()->Unit,onLogout:()->Unit
 ){
     var page by remember{mutableStateOf("")}
@@ -2759,37 +2759,38 @@ private fun SettingsView(
             Triple("🔋","ذخیره باتری","فعالیت‌های پس‌زمینه")
         )
     )
-    Column(Modifier.fillMaxSize().background(Color(0xFFF0F2F5))){
-        Row(Modifier.fillMaxWidth().height(56.dp).background(blue).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+    Column(Modifier.fillMaxSize().background(Color(0xFFF0F1F4))){
+        Row(Modifier.fillMaxWidth().height(54.dp).background(Color(0xFFF0F1F4)).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={if(page.isNotBlank())page="" else onBack()}){
-                Icon(Icons.Default.ArrowBack,contentDescription="بازگشت",tint=Color.White)
+                Icon(Icons.Default.ArrowBack,contentDescription="بازگشت",tint=ink)
             }
-            Text(if(page.isBlank())"تنظیمات" else page,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Medium)
+            Text(if(page.isBlank())"تنظیمات" else page,color=ink,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
         }
         if(page.isBlank()){
             LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=24.dp)){
                 item{
-                    Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp).background(Color.White)
-                        .clickable(onClick=onOpenProfile).padding(horizontal=16.dp,vertical=17.dp),
-                        verticalAlignment=Alignment.CenterVertically){
-                        Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0xFFDCEBFA)),contentAlignment=Alignment.Center){
-                            Text(phone.takeLast(2).ifBlank{"V"},fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=blue)
+                    Column(Modifier.fillMaxWidth().padding(top=10.dp,bottom=8.dp).clickable(onClick=onOpenProfile).padding(vertical=10.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally){
+                        Box(Modifier.size(104.dp).clip(CircleShape).background(Color(0xFFE7DDF8)),contentAlignment=Alignment.Center){
+                            if(avatar.isNotBlank()) AsyncImage(model=avatar,contentDescription="عکس پروفایل",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                            else Text(displayName.trim().firstOrNull()?.uppercase()?: "V",fontSize=38.sp,fontWeight=FontWeight.SemiBold,color=blue)
                         }
-                        Column(Modifier.weight(1f).padding(start=15.dp)){
-                            Text("حساب کاربری",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                            Text(phone.ifBlank{"ویرایش نام و تصویر پروفایل"},fontSize=14.sp,color=muted)
-                        }
-                        Text("›",fontSize=28.sp,color=muted)
+                        Spacer(Modifier.height(12.dp))
+                        Text(displayName.ifBlank{"حساب کاربری"},fontSize=21.sp,fontWeight=FontWeight.Bold,color=ink)
+                        Text(phone.ifBlank{"ویرایش نام، شماره و تصویر پروفایل"},fontSize=14.sp,color=muted)
                     }
+                }
+                item{
+                    Text("تنظیمات vlachat",Modifier.fillMaxWidth().padding(start=16.dp,top=10.dp,bottom=8.dp),fontSize=17.sp,fontWeight=FontWeight.Bold,color=ink)
                 }
                 groups.drop(1).forEach{(heading,entries)->
                     item{
                         Text(heading,Modifier.fillMaxWidth().padding(start=16.dp,top=17.dp,bottom=7.dp),fontSize=14.sp,color=blue,fontWeight=FontWeight.Medium)
                     }
                     items(entries){entry->
-                        Row(Modifier.fillMaxWidth().background(Color.White).clickable{page=entry.second}
-                            .padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                            Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFEAF3FC)),contentAlignment=Alignment.Center){
+                        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=2.dp).clip(RoundedCornerShape(17.dp)).background(Color.White).clickable{page=entry.second}
+                            .padding(horizontal=16.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(when(entry.second){ "حریم خصوصی"->Color(0xFFE2F5E8); "اعلان‌ها"->Color(0xFFFFE6E9); "ظاهر برنامه"->Color(0xFFFFF0D8); "داده‌ها و ذخیره‌سازی"->Color(0xFFE4F0FF); "ذخیره باتری"->Color(0xFFE5F5E7); else->Color(0xFFEAF3FC) }),contentAlignment=Alignment.Center){
                                 Text(entry.first,fontSize=19.sp)
                             }
                             Column(Modifier.weight(1f).padding(start=14.dp)){
